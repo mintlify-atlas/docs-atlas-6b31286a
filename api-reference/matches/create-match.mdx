@@ -1,0 +1,197 @@
+---
+title: 'Create match'
+description: 'Create a new CS2 match and optionally load it onto a game server.'
+---
+
+## `POST /matches`
+
+Creates a new match. Requires authentication. If a `server_id` is provided and `ignore_server` is not set, the API connects to the game server via RCON and loads the get5 match configuration automatically.
+
+<Warning>
+You must be logged in to create a match. The server must not already be in use, and you must own the server (or it must be a public server) to assign it.
+</Warning>
+
+### Request body
+
+The request body is a JSON array containing a single match object.
+
+#### Required fields
+
+<ParamField body="team1_id" type="integer" required>
+  ID of the first team.
+</ParamField>
+
+<ParamField body="team2_id" type="integer" required>
+  ID of the second team.
+</ParamField>
+
+<ParamField body="max_maps" type="integer" required>
+  Number of maps in the series. Typical values are `1`, `2`, or `3`.
+</ParamField>
+
+<ParamField body="title" type="string" required>
+  Match title displayed in the plugin. Use the placeholder `Map {MAPNUMBER} of {MAXMAPS}` for a dynamic title.
+</ParamField>
+
+<ParamField body="skip_veto" type="boolean" required>
+  When `true`, the map veto phase is skipped and the maps in `veto_mappool` are used directly.
+</ParamField>
+
+#### Optional fields
+
+<ParamField body="server_id" type="integer">
+  ID of the game server to load the match onto. If omitted or `null`, the match is created in the database without being pushed to a server.
+</ParamField>
+
+<ParamField body="season_id" type="integer">
+  ID of the season this match belongs to.
+</ParamField>
+
+<ParamField body="start_time" type="string">
+  Scheduled start time in ISO 8601 format.
+</ParamField>
+
+<ParamField body="veto_first" type="string" default="team1">
+  Which team picks or vetos first. Accepted values: `team1`, `team2`.
+</ParamField>
+
+<ParamField body="veto_mappool" type="string">
+  Space-separated list of maps in the pool, e.g. `de_dust2 de_mirage de_inferno`. Used as the map list sent to get5.
+</ParamField>
+
+<ParamField body="side_type" type="string" default="standard">
+  How sides are determined each map. Accepted values: `standard`, `always_knife`, `never_knife`.
+</ParamField>
+
+<ParamField body="spectator_auths" type="object">
+  Object of spectator Steam IDs. Each key is a Steam ID (URL, Steam64, ID3, or vanity URL) and the value is an optional display name, separated by `;`.
+
+  Example: `{ "76561198012345678": "76561198012345678;CasterJane" }`
+</ParamField>
+
+<ParamField body="map_sides" type="string">
+  Comma-separated starting sides per map, e.g. `team1_ct,team2_ct`. Only applied when `skip_veto` is `true`. If shorter than `max_maps`, `side_type` governs remaining maps.
+</ParamField>
+
+<ParamField body="private_match" type="boolean" default="false">
+  When `true`, the match is only visible to team members and map stat participants.
+</ParamField>
+
+<ParamField body="enforce_teams" type="boolean" default="true">
+  When `true`, the game server restricts connections to registered team players.
+</ParamField>
+
+<ParamField body="ignore_server" type="boolean" default="false">
+  When `true`, the match is saved to the database but the API does not connect to the game server or load the get5 config.
+</ParamField>
+
+<ParamField body="min_players_to_ready" type="integer" default="5">
+  Minimum number of players per team required to ready up before the match starts.
+</ParamField>
+
+<ParamField body="players_per_team" type="integer" default="5">
+  Number of active players per team.
+</ParamField>
+
+<ParamField body="min_spectators_to_ready" type="integer" default="0">
+  Number of spectators required to ready up.
+</ParamField>
+
+<ParamField body="match_cvars" type="object">
+  Key-value pairs of additional CS2 CVARs to send to the game server, e.g. `{ "sv_cheats": "0" }`.
+</ParamField>
+
+<ParamField body="is_pug" type="boolean" default="false">
+  When `true`, marks the match as a pick-up game. Team rosters are not required and stats are tracked separately from competitive matches.
+</ParamField>
+
+<ParamField body="wingman" type="boolean" default="false">
+  When `true`, configures the match for Wingman mode (2v2).
+</ParamField>
+
+<ParamField body="plugin_version" type="string">
+  Version string of the get5 plugin on the target server. Usually populated automatically by the API when connecting to the server.
+</ParamField>
+
+### The `api_key` field
+
+The `api_key` is automatically generated as a 24-character uppercase random string when the match is created. It is used by the get5 plugin to authenticate callbacks to the G5API. The key is returned as part of the match record and is only visible to the match owner and super admins.
+
+### Response
+
+<ResponseField name="message" type="string">
+  `"Match inserted successfully!"`
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  The newly created match's database ID.
+</ResponseField>
+
+**Status codes**
+
+| Code | Description |
+|------|-------------|
+| 200  | Match created successfully. |
+| 401  | Server is already in use. |
+| 403  | User does not own the specified server. |
+| 500  | Server error or get5 failed to load the match config. |
+
+<Note>
+If the API fails to load the match config onto the game server (e.g., get5 is not available), the match record and all associated spectators and CVARs are deleted and the server's `in_use` flag is cleared.
+</Note>
+
+### Examples
+
+<CodeGroup>
+
+```bash Minimal match
+curl -X POST https://your-api-host/matches \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '[{
+    "team1_id": 10,
+    "team2_id": 11,
+    "max_maps": 1,
+    "title": "Map {MAPNUMBER} of {MAXMAPS}",
+    "skip_veto": false
+  }]'
+```
+
+```bash Full match with server
+curl -X POST https://your-api-host/matches \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '[{
+    "team1_id": 10,
+    "team2_id": 11,
+    "server_id": 3,
+    "season_id": 2,
+    "max_maps": 3,
+    "title": "Grand Final",
+    "skip_veto": false,
+    "veto_first": "team1",
+    "veto_mappool": "de_dust2 de_mirage de_inferno de_nuke de_overpass de_ancient de_anubis",
+    "side_type": "standard",
+    "enforce_teams": true,
+    "private_match": false,
+    "min_players_to_ready": 5,
+    "players_per_team": 5,
+    "match_cvars": {
+      "mp_maxrounds": "24"
+    },
+    "spectator_auths": {
+      "76561198012345678": "76561198012345678;CasterJane"
+    }
+  }]'
+```
+
+</CodeGroup>
+
+**Example response**
+
+```json
+{
+  "message": "Match inserted successfully!",
+  "id": 42
+}
+```

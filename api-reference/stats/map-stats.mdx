@@ -1,0 +1,312 @@
+---
+title: 'Map stats'
+description: 'Retrieve, create, and update per-map statistics for CS2 matches.'
+---
+
+Map stats track the outcome of each individual map in a match, including scores, timing, demo files, and the winning team.
+
+## List all map stats
+
+```
+GET /mapstats
+```
+
+Returns map statistics for every map in every match.
+
+### Response
+
+<ResponseField name="mapstats" type="object[]">
+  Array of map stat objects.
+  <Expandable title="map stat properties">
+    <ResponseField name="id" type="integer">
+      Unique identifier for the map stat record.
+    </ResponseField>
+    <ResponseField name="match_id" type="integer">
+      ID of the match this map belongs to.
+    </ResponseField>
+    <ResponseField name="map_number" type="integer">
+      Map position in the series (0-indexed).
+    </ResponseField>
+    <ResponseField name="map_name" type="string">
+      Technical map name, e.g. `de_dust2`.
+    </ResponseField>
+    <ResponseField name="team1_score" type="integer">
+      Rounds won by team 1.
+    </ResponseField>
+    <ResponseField name="team2_score" type="integer">
+      Rounds won by team 2.
+    </ResponseField>
+    <ResponseField name="winner" type="integer">
+      Team ID of the winning team.
+    </ResponseField>
+    <ResponseField name="start_time" type="string">
+      Map start time in ISO 8601 format.
+    </ResponseField>
+    <ResponseField name="end_time" type="string">
+      Map end time in ISO 8601 format.
+    </ResponseField>
+    <ResponseField name="demoFile" type="string">
+      URL to the uploaded demo file, if available.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/mapstats
+```
+
+```json 200 - Success
+{
+  "mapstats": [
+    {
+      "id": 1,
+      "match_id": 10,
+      "map_number": 0,
+      "map_name": "de_mirage",
+      "team1_score": 16,
+      "team2_score": 12,
+      "winner": 3,
+      "start_time": "2025-03-01T14:00:00.000Z",
+      "end_time": "2025-03-01T15:30:00.000Z",
+      "demoFile": "https://example.com/demos/match10_map0.dem"
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+## Get map stats by match
+
+```
+GET /mapstats/:match_id
+```
+
+Returns all map stats for a specific match.
+
+### Path parameters
+
+<ParamField path="match_id" type="integer" required>
+  The ID of the match.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/mapstats/10
+```
+
+</CodeGroup>
+
+---
+
+## Get map stat by match and map number
+
+```
+GET /mapstats/:match_id/:map_number
+```
+
+Returns the stat record for a single map within a match.
+
+### Path parameters
+
+<ParamField path="match_id" type="integer" required>
+  The ID of the match.
+</ParamField>
+
+<ParamField path="map_number" type="integer" required>
+  The zero-indexed map number in the series.
+</ParamField>
+
+### Response
+
+<ResponseField name="mapstat" type="object">
+  A single map stat object.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/mapstats/10/0
+```
+
+```json 200 - Success
+{
+  "mapstat": {
+    "id": 1,
+    "match_id": 10,
+    "map_number": 0,
+    "map_name": "de_mirage",
+    "team1_score": 16,
+    "team2_score": 12,
+    "winner": 3
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Real-time streams
+
+Both map stat endpoints support a `/stream` suffix that returns `text/event-stream` data for live score updates.
+
+| Stream endpoint | Description |
+|---|---|
+| `GET /mapstats/:match_id/stream` | All maps in a match, updating in real time. |
+| `GET /mapstats/:match_id/:map_number/stream` | A single map, updating in real time. |
+
+Events are emitted under the `mapstats` event name:
+
+```text
+event: mapstats
+data: [{"id":1,"match_id":10,...}]
+```
+
+---
+
+## Create map stats
+
+```
+POST /mapstats
+```
+
+Creates a new map stat record when a map begins. Requires the authenticated user to have access to the referenced match.
+
+<Warning>
+  Requires authentication. Returns `422` if the match has already finished.
+</Warning>
+
+### Request body
+
+Send a JSON array containing one object.
+
+<ParamField body="match_id" type="integer" required>
+  The ID of the match.
+</ParamField>
+
+<ParamField body="map_number" type="integer" required>
+  Zero-indexed map number in the series.
+</ParamField>
+
+<ParamField body="map_name" type="string">
+  Technical map name, e.g. `de_inferno`.
+</ParamField>
+
+<ParamField body="start_time" type="string" required>
+  Map start time in ISO 8601 format.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  ID of the newly created map stat record.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-g5api-host/mapstats \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[
+    {
+      "match_id": 10,
+      "map_number": 0,
+      "map_name": "de_mirage",
+      "start_time": "2025-03-01T14:00:00.000Z"
+    }
+  ]'
+```
+
+```json 200 - Success
+{
+  "message": "Map stats inserted successfully!",
+  "id": 1
+}
+```
+
+</CodeGroup>
+
+---
+
+## Update map stats
+
+```
+PUT /mapstats
+```
+
+Updates an existing map stat record when a map ends. Provide `map_stats_id` to identify which record to update.
+
+<Warning>
+  Requires authentication. Returns `422` if the match has already finished.
+</Warning>
+
+### Request body
+
+<ParamField body="map_stats_id" type="integer" required>
+  The ID of the map stat record to update.
+</ParamField>
+
+<ParamField body="end_time" type="string">
+  Map end time in ISO 8601 format.
+</ParamField>
+
+<ParamField body="team1_score" type="integer">
+  Final score for team 1.
+</ParamField>
+
+<ParamField body="team2_score" type="integer">
+  Final score for team 2.
+</ParamField>
+
+<ParamField body="winner" type="integer">
+  Team ID of the map winner.
+</ParamField>
+
+<ParamField body="demo_file" type="string">
+  URL to the uploaded demo file.
+</ParamField>
+
+<ParamField body="map_name" type="string">
+  Technical map name.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request PUT \
+  --url https://your-g5api-host/mapstats \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[
+    {
+      "map_stats_id": 1,
+      "end_time": "2025-03-01T15:30:00.000Z",
+      "team1_score": 16,
+      "team2_score": 12,
+      "winner": 3
+    }
+  ]'
+```
+
+```json 200 - Success
+{
+  "message": "Map Stats updated successfully!"
+}
+```
+
+</CodeGroup>

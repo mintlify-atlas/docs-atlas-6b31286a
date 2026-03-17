@@ -1,0 +1,209 @@
+---
+title: "PugSharp"
+description: "Configure PugSharp to send match events to G5API using the v2 event endpoint."
+---
+
+[PugSharp](https://github.com/Lan2Play/PugSharp) is a CS2 match plugin developed by Lan2Play, built on CounterStrikeSharp. It includes built-in support for posting match events to a remote G5API instance.
+
+<Note>
+PugSharp uses the same v2 event endpoint as MatchZy (`POST /v2`). The authentication mechanism and event payload format are identical.
+</Note>
+
+## Prerequisites
+
+- A running G5API instance accessible from your CS2 game server
+- PugSharp installed on your CS2 server (requires CounterStrikeSharp)
+- A match created in G5API with a valid `api_key`
+
+## Setup guide
+
+<Steps>
+  <Step title="Create a match in G5API">
+    Use the G5API REST API to create a match. The response includes an `api_key` that PugSharp uses to authenticate its event requests.
+
+    ```bash
+    curl -X POST https://your-g5api.example.com/matches \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer your-user-session-token" \
+      -d '{
+        "team1_id": 1,
+        "team2_id": 2,
+        "max_maps": 1,
+        "title": "PugSharp Match"
+      }'
+    ```
+
+    Save the `api_key` and match `id` from the response.
+  </Step>
+
+  <Step title="Configure the G5API connection in PugSharp">
+    PugSharp is configured through a match config JSON that you pass when loading a match. Set the `g5_api_url` and `g5_api_header` fields to point to your G5API instance:
+
+    ```json
+    {
+      "matchid": "42",
+      "g5_api_url": "https://your-g5api.example.com/v2",
+      "g5_api_header": "Authorization",
+      "g5_api_header_value": "your-match-api-key",
+      "num_maps": 1,
+      "team1": {
+        "name": "Team Alpha",
+        "players": {
+          "76561198000000001": "Player One"
+        }
+      },
+      "team2": {
+        "name": "Team Beta",
+        "players": {
+          "76561198000000002": "Player Two"
+        }
+      }
+    }
+    ```
+
+    <Warning>
+    The `g5_api_url` must point to the `/v2` path on your G5API instance. Do not use the root URL or any other path.
+    </Warning>
+  </Step>
+
+  <Step title="Load the match config into PugSharp">
+    Use the PugSharp console command to load your match config. You can load from a URL or a local file path:
+
+    ```
+    ps_loadmatch_url "https://your-g5api.example.com/matches/42/config"
+    ```
+
+    Or load from a local JSON file:
+
+    ```
+    ps_loadmatch "/path/to/match_config.json"
+    ```
+  </Step>
+
+  <Step title="Verify the connection">
+    Once the match starts, G5API should begin receiving events. Check the match status:
+
+    ```bash
+    curl https://your-g5api.example.com/matches/42
+    ```
+
+    A non-null `start_time` indicates G5API received the `going_live` event successfully.
+  </Step>
+</Steps>
+
+## Match config fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `g5_api_url` | string | Full URL to your G5API v2 endpoint, e.g. `https://host/v2` |
+| `g5_api_header` | string | HTTP header name for authentication — set to `Authorization` |
+| `g5_api_header_value` | string | The match `api_key` from G5API |
+| `matchid` | string | Optional. If omitted, G5API resolves the match from the `api_key` |
+
+<Tip>
+If you generate match configs programmatically from G5API match data, the `matchid` in the config should match the match `id` returned by the API. This avoids an extra database lookup on every event.
+</Tip>
+
+## Events sent by PugSharp
+
+PugSharp fires the same set of events as MatchZy. All events are sent to the single `/v2` endpoint.
+
+### Series flow
+
+| Event | Payload fields |
+|-------|----------------|
+| `map_picked` | `matchid`, `team`, `map_name`, `map_number` |
+| `map_vetoed` | `matchid`, `team`, `map_name` |
+| `side_picked` | `matchid`, `team`, `map_name`, `side`, `map_number` |
+| `backup_loaded` | `matchid`, `map_number`, `round_number`, `filename` |
+| `map_result` | `matchid`, `map_number`, `team1`, `team2`, `winner` |
+| `series_end` | `matchid`, `team1_series_score`, `team2_series_score`, `winner`, `time_until_restore` |
+
+### Map flow
+
+| Event | Payload fields |
+|-------|----------------|
+| `going_live` | `matchid`, `map_number` |
+| `round_start` | `matchid`, `map_number`, `round_number` |
+| `round_end` | `matchid`, `map_number`, `round_number`, `round_time`, `reason`, `winner`, `team1`, `team2` |
+| `player_death` | `matchid`, `map_number`, `round_number`, `round_time`, `player`, `weapon`, `headshot`, `attacker`, `assist`, and more |
+| `bomb_planted` | `matchid`, `map_number`, `round_number`, `round_time`, `player`, `site` |
+| `bomb_defused` | `matchid`, `map_number`, `round_number`, `round_time`, `player`, `site`, `bomb_time_remaining` |
+| `game_paused` | `matchid`, `map_number`, `team`, `pause_type` |
+| `game_unpaused` | `matchid`, `map_number`, `team`, `pause_type` |
+
+## Example event payload
+
+The following is an example `map_picked` event as sent by PugSharp:
+
+```json
+{
+  "event": "map_picked",
+  "matchid": "42",
+  "team": "team1",
+  "map_name": "de_mirage",
+  "map_number": 0
+}
+```
+
+And an example `player_death` event:
+
+```json
+{
+  "event": "player_death",
+  "matchid": "42",
+  "map_number": 0,
+  "round_number": 5,
+  "round_time": 32410,
+  "player": {
+    "steamid": "76561198000000002",
+    "name": "Player Two",
+    "side": "t"
+  },
+  "weapon": {
+    "name": "ak47",
+    "paintkit": "default",
+    "type": "rifle",
+    "usp": false
+  },
+  "bomb": false,
+  "headshot": true,
+  "thru_smoke": false,
+  "penetrated": false,
+  "attacker_blind": false,
+  "no_scope": false,
+  "suicide": false,
+  "friendly_fire": false,
+  "attacker": {
+    "steamid": "76561198000000001",
+    "name": "Player One",
+    "side": "ct"
+  },
+  "assist": {
+    "steamid": "",
+    "name": "",
+    "friendly_fire": false,
+    "flash_assist": false
+  }
+}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="G5API returns 401 Unauthorized">
+    Verify that `g5_api_header_value` in your match config matches the `api_key` stored for the match in G5API. Confirm `g5_api_header` is set to `Authorization`. Keys are case-sensitive.
+  </Accordion>
+  <Accordion title="PugSharp cannot reach G5API">
+    Confirm your G5API instance is accessible from the game server's network. Try running a `curl` request to `https://your-g5api.example.com/v2` from the game server host to rule out firewall or DNS issues.
+  </Accordion>
+  <Accordion title="Events arrive but stats are not updating">
+    Confirm that the `matchid` in your match config matches the match `id` in G5API. If the IDs do not match and the `api_key` lookup fails, events will be rejected with a 401 response.
+  </Accordion>
+</AccordionGroup>
+
+## Further reading
+
+- [PugSharp GitHub repository](https://github.com/Lan2Play/PugSharp) — installation guide, ConVar reference, and issue tracker
+- [G5API v2 event reference](/api-reference/v2/events) — detailed schema for every supported event
+- [Authentication](/authentication/api-keys) — how match API keys are generated and validated

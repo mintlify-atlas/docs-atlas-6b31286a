@@ -1,0 +1,98 @@
+---
+title: "Create Server"
+description: "Register a new game server in G5API."
+---
+
+<Note>
+  Requires authentication via a valid session cookie.
+</Note>
+
+**`POST /servers/`**
+
+Registers a new CS2 game server. After inserting the record, G5API immediately attempts to connect via RCON to verify the server is alive. The server is saved regardless of whether the connectivity check passes.
+
+<Warning>
+  The `rcon_password` is encrypted at rest using the application's configured secret key. It is only returned in decrypted form to super admins and the server owner.
+</Warning>
+
+## Request Body
+
+The request body must be a JSON **array** with a single object.
+
+<ParamField body="[0].ip_string" type="string" required>
+  IP address or hostname of the game server.
+</ParamField>
+
+<ParamField body="[0].port" type="integer" required>
+  Game server port (e.g., `27015`).
+</ParamField>
+
+<ParamField body="[0].rcon_password" type="string" required>
+  RCON password for the game server. Stored encrypted.
+</ParamField>
+
+<ParamField body="[0].display_name" type="string">
+  Human-readable name for the server (e.g., `"EU Server 1"`).
+</ParamField>
+
+<ParamField body="[0].public_server" type="integer">
+  `1` to allow any user to use this server when creating matches, `0` to restrict it to the owner.
+</ParamField>
+
+<ParamField body="[0].flag" type="string">
+  Two-letter country code representing the server's location (e.g., `DE`, `US`).
+</ParamField>
+
+<ParamField body="[0].gotv_port" type="integer">
+  GOTV (spectator relay) port for the server (e.g., `27020`).
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  - `"Game server inserted successfully!"` — server is reachable.
+  - `"Game Server did not respond in time. However, we have still inserted the server successfully."` — server saved but RCON check timed out.
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  Auto-generated ID of the newly created server. Returned only when the server responds successfully.
+</ResponseField>
+
+## Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `401`  | User is not authenticated. |
+| `500`  | Internal server error (e.g., DB failure). |
+
+<CodeGroup>
+```bash curl
+curl -X POST https://your-g5api-host/servers/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[
+    {
+      "ip_string": "192.168.1.100",
+      "port": 27015,
+      "rcon_password": "supersecret",
+      "display_name": "EU Server 1",
+      "public_server": 1,
+      "flag": "DE",
+      "gotv_port": 27020
+    }
+  ]'
+```
+
+```json 200 OK (server reachable)
+{
+  "message": "Game server inserted successfully!",
+  "id": 1
+}
+```
+
+```json 200 OK (server unreachable)
+{
+  "message": "Game Server did not respond in time. However, we have still inserted the server successfully."
+}
+```
+</CodeGroup>

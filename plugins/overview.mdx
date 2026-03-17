@@ -1,0 +1,132 @@
+---
+title: "Plugin integration"
+description: "Connect a CS2 match plugin to G5API to receive real-time match events, track statistics, and control match flow."
+---
+
+G5API receives game state from your CS2 server through one of three supported plugins. Each plugin posts JSON events to your G5API instance over HTTP as the match progresses. G5API authenticates the request, processes the event, and updates the database.
+
+## Supported plugins
+
+<CardGroup cols={3}>
+  <Card title="MatchZy" icon="bolt" href="/plugins/matchzy">
+    A popular CS2 match plugin with native G5API support. Recommended for new deployments.
+  </Card>
+  <Card title="PugSharp" icon="users" href="/plugins/pugsharp">
+    A CS2 Sharp-based match plugin by Lan2Play with G5API integration built in.
+  </Card>
+  <Card title="Get5" icon="clock" href="/plugins/get5">
+    The original CS:GO match plugin. Uses the legacy `/match` route format.
+  </Card>
+</CardGroup>
+
+## How plugin communication works
+
+Every match created in G5API has a unique `api_key`. The plugin sends this key in the `Authorization` header of every event request. G5API validates the key against the match record before processing any event.
+
+```
+CS2 Game Server
+      │
+      │  POST /v2
+      │  Authorization: <match api_key>
+      │  { "event": "going_live", "matchid": "42", ... }
+      ▼
+   G5API
+      │
+      ├─ Validates api_key against match in database
+      ├─ Routes event to the correct handler
+      ├─ Updates map stats, player stats, veto records
+      └─ Returns { "message": "Success" }
+```
+
+### Event flow
+
+<Steps>
+  <Step title="Match is created">
+    You create a match via the G5API REST API. The response includes an `api_key` and a match configuration object that you load into the plugin.
+  </Step>
+  <Step title="Plugin loads the match">
+    The plugin reads the match config and stores the G5API endpoint URL and `api_key` locally.
+  </Step>
+  <Step title="Plugin fires events">
+    As the match progresses — map veto, going live, round results, player deaths, match end — the plugin POSTs each event to your G5API endpoint.
+  </Step>
+  <Step title="G5API processes the event">
+    G5API authenticates the request, identifies the correct handler for the event type, and writes the results to the database.
+  </Step>
+  <Step title="Match data is available">
+    Stats, scores, veto records, and match status are immediately available through the REST API for your frontend or external tools.
+  </Step>
+</Steps>
+
+## The v2 event endpoint
+
+MatchZy and PugSharp both use the v2 event endpoint:
+
+```
+POST /v2
+```
+
+The request body must be a JSON object with an `event` field that names the event type. The `matchid` field is optional — if omitted, G5API looks up the match by `api_key`.
+
+```json
+{
+  "event": "going_live",
+  "matchid": "42",
+  "map_number": 0
+}
+```
+
+Authentication is passed as a header:
+
+```
+Authorization: your-match-api-key
+```
+
+<Note>
+The `api_key` is per-match, not per-user. Each match gets a unique key generated at creation time. Never reuse keys across matches.
+</Note>
+
+## Supported events
+
+The following events are handled by the `/v2` endpoint:
+
+### Series flow events
+
+| Event | Description |
+|-------|-------------|
+| `map_picked` | A team picked a map during the veto phase |
+| `map_vetoed` | A team vetoed a map during the veto phase |
+| `side_picked` | A team selected their starting side for a map |
+| `backup_loaded` | A round backup was restored |
+| `map_result` | A map in the series concluded with final scores |
+| `series_end` | The match series is complete |
+
+### Map flow events
+
+| Event | Description |
+|-------|-------------|
+| `going_live` | A map is starting — match clock begins |
+| `round_start` | A new round has started |
+| `round_end` | A round concluded with winner and scores |
+| `player_death` | A player died, including kill/assist attribution |
+| `bomb_planted` | A player planted the bomb |
+| `bomb_defused` | A player defused the bomb |
+| `game_paused` | A team or admin paused the match |
+| `game_unpaused` | The match was unpaused |
+
+<Note>
+The `demo_upload_ended` event is accepted but intentionally ignored — G5API returns `200 OK` without processing it.
+</Note>
+
+## Plugin comparison
+
+| Feature | MatchZy | PugSharp | Get5 |
+|---------|---------|----------|------|
+| CS2 native | Yes | Yes | Legacy (CS:GO origin) |
+| Event format | v2 `/v2` | v2 `/v2` | Legacy `/match/:id/*` |
+| Recommended | Yes | Yes | Migration path available |
+| Authentication | `Authorization` header | `Authorization` header | `key` in body or header |
+
+<Tip>
+If you are starting a new deployment, use MatchZy or PugSharp. Both use the modern `/v2` event format, which provides richer event data and better error handling than the legacy Get5 routes.
+</Tip>

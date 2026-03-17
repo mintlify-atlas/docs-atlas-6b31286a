@@ -1,0 +1,246 @@
+---
+title: "Get Teams"
+description: "Retrieve teams registered in G5API."
+---
+
+## Endpoints
+
+### Get All Teams
+
+<Note>
+  This endpoint is publicly accessible — no authentication is required.
+</Note>
+
+**`GET /teams/`**
+
+Returns all teams registered in the system, ordered by team ID descending. Each team includes its roster with Steam IDs mapped to player metadata.
+
+#### Response
+
+<ResponseField name="teams" type="array">
+  Array of team objects.
+  <Expandable title="Team object">
+    <ResponseField name="id" type="integer">
+      Unique team ID.
+    </ResponseField>
+    <ResponseField name="user_id" type="integer">
+      ID of the user who owns the team.
+    </ResponseField>
+    <ResponseField name="owner" type="string">
+      Display name of the team owner.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Team name.
+    </ResponseField>
+    <ResponseField name="flag" type="string">
+      Two-letter country code used to display a flag in-game.
+    </ResponseField>
+    <ResponseField name="logo" type="string">
+      Filename of the stored team logo (PNG or SVG).
+    </ResponseField>
+    <ResponseField name="tag" type="string">
+      Short tag / abbreviation for the team.
+    </ResponseField>
+    <ResponseField name="public_team" type="boolean">
+      Whether the team is publicly visible.
+    </ResponseField>
+    <ResponseField name="auth_name" type="object">
+      Map of Steam ID → player metadata.
+      <Expandable title="Player object">
+        <ResponseField name="name" type="string">
+          Player display name. Falls back to Steam profile name if empty.
+        </ResponseField>
+        <ResponseField name="captain" type="boolean">
+          Whether the player is the team captain.
+        </ResponseField>
+        <ResponseField name="coach" type="boolean">
+          Whether the player is the team coach.
+        </ResponseField>
+        <ResponseField name="image" type="string">
+          Steam profile avatar URL.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `404`  | No teams found in the system. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/teams/
+```
+
+```json 200 OK
+{
+  "teams": [
+    {
+      "id": 3,
+      "user_id": 1,
+      "owner": "admin",
+      "name": "NaVi",
+      "flag": "UA",
+      "logo": "ab3cd",
+      "tag": "NaVi",
+      "public_team": 1,
+      "auth_name": {
+        "76561198012345678": {
+          "name": "s1mple",
+          "captain": 1,
+          "coach": 0,
+          "image": "https://avatars.steamstatic.com/..."
+        }
+      }
+    }
+  ]
+}
+```
+</CodeGroup>
+
+---
+
+### Get My Teams
+
+<Note>
+  Requires authentication via a valid session cookie.
+</Note>
+
+**`GET /teams/myteams`**
+
+Returns only the teams owned by the currently authenticated user.
+
+#### Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `404`  | No teams found for the authenticated user. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/teams/myteams \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE"
+```
+
+```json 200 OK
+{
+  "teams": [
+    {
+      "id": 3,
+      "user_id": 1,
+      "owner": "admin",
+      "name": "NaVi",
+      "flag": "UA",
+      "logo": "ab3cd",
+      "tag": "NaVi",
+      "public_team": 1,
+      "auth_name": {
+        "76561198012345678": {
+          "name": "s1mple",
+          "captain": 1,
+          "coach": 0,
+          "image": "https://avatars.steamstatic.com/..."
+        }
+      }
+    }
+  ]
+}
+```
+</CodeGroup>
+
+---
+
+### Get Team by ID
+
+<Note>
+  This endpoint is publicly accessible — no authentication is required.
+</Note>
+
+**`GET /teams/:team_id`**
+
+Returns full information for a single team, including its roster.
+
+#### Path Parameters
+
+<ParamField path="team_id" type="integer" required>
+  The unique ID of the team.
+</ParamField>
+
+#### Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `404`  | No team found for the given ID. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/teams/3
+```
+
+```json 200 OK
+{
+  "team": {
+    "id": 3,
+    "user_id": 1,
+    "name": "NaVi",
+    "flag": "UA",
+    "logo": "ab3cd",
+    "tag": "NaVi",
+    "public_team": 1,
+    "auth_name": {
+      "76561198012345678": {
+        "name": "s1mple",
+        "captain": 1,
+        "coach": 0,
+        "image": "https://avatars.steamstatic.com/..."
+      }
+    }
+  }
+}
+```
+</CodeGroup>
+
+---
+
+### Get Team Basic Info
+
+<Note>
+  This endpoint is publicly accessible — no authentication is required. Steam IDs and player names are **not** returned.
+</Note>
+
+**`GET /teams/:team_id/basic`**
+
+Returns top-level team information only, without any roster or Steam ID data.
+
+#### Path Parameters
+
+<ParamField path="team_id" type="integer" required>
+  The unique ID of the team.
+</ParamField>
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/teams/3/basic
+```
+
+```json 200 OK
+{
+  "team": {
+    "id": 3,
+    "user_id": 1,
+    "name": "NaVi",
+    "flag": "UA",
+    "logo": "ab3cd",
+    "tag": "NaVi",
+    "public_team": 1,
+    "auth_name": ""
+  }
+}
+```
+</CodeGroup>

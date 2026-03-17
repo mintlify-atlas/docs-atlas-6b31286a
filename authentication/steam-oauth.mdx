@@ -1,0 +1,144 @@
+---
+title: "Steam OAuth"
+description: "Authenticate users with Steam OpenID. G5API uses Passport.js to redirect users through the Steam login flow and create or update their account on return."
+---
+
+G5API uses Steam OpenID via [passport-steam](https://github.com/liamcurry/passport-steam) to authenticate users. When a user visits `/auth/steam`, the server redirects them to Steam's login page. After login, Steam sends them back to `/auth/steam/return`, where G5API creates or updates their account and sets a session cookie.
+
+## How the flow works
+
+<Steps>
+  <Step title="User visits /auth/steam">
+    The server calls `passport.authenticate('steam')`, which redirects the browser to Steam's OpenID endpoint. No credentials are exchanged with G5API at this step.
+  </Step>
+  <Step title="User logs in on Steam">
+    The user authenticates directly on Steam's website. Steam then redirects the browser back to your configured `apiURL + /auth/steam/return`.
+  </Step>
+  <Step title="G5API processes the callback">
+    Passport verifies the Steam OpenID assertion and retrieves the user's profile. G5API checks whether the user already exists in the database:
+    - If the user is **new**, a record is created with a generated API key and a default map pool.
+    - If the user **exists**, their profile images and admin flags are updated.
+  </Step>
+  <Step title="Session is established">
+    The user is serialized into the session. A session cookie named `G5API` is set on the browser (valid for 24 hours). The browser is then redirected to `clientHome`.
+  </Step>
+</Steps>
+
+## Routes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/auth/steam` | Initiates the Steam OpenID redirect |
+| `GET` | `/auth/steam/return` | Callback URL — Steam returns the user here |
+| `GET` | `/isloggedin` | Returns the current session user object, or `false` |
+| `GET` | `/logout` | Destroys the session and redirects to `/` |
+
+## Checking authentication status
+
+Send a `GET` request to `/isloggedin`. The endpoint returns the authenticated user object if a valid session cookie is present, or `false` if not.
+
+<CodeGroup>
+
+```bash curl
+curl -X GET https://your-api.example.com/isloggedin \
+  --cookie "G5API=your-session-cookie"
+```
+
+```javascript fetch
+const response = await fetch('https://your-api.example.com/isloggedin', {
+  credentials: 'include',
+});
+const user = await response.json();
+// user is false when not logged in, or a user object when authenticated
+```
+
+</CodeGroup>
+
+Example response when authenticated:
+
+```json
+{
+  "steam_id": "76561197960287930",
+  "name": "Player One",
+  "admin": 0,
+  "super_admin": 0,
+  "id": 1,
+  "small_image": "https://avatars.akamai.steamstatic.com/abc_small.jpg",
+  "medium_image": "https://avatars.akamai.steamstatic.com/abc_medium.jpg",
+  "large_image": "https://avatars.akamai.steamstatic.com/abc_full.jpg",
+  "api_key": "1:ABCDEF..."
+}
+```
+
+## Logging out
+
+```bash
+curl -X GET https://your-api.example.com/logout \
+  --cookie "G5API=your-session-cookie"
+```
+
+The server calls `req.logout()` to clear the Passport session, then redirects to `/`.
+
+## Required configuration
+
+Steam OAuth requires four values in your server configuration. Set these in `config/production.json` or via environment variables.
+
+| Key | Description |
+|-----|-------------|
+| `server.steamAPIKey` | Your Steam Web API key — obtain one at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) |
+| `server.apiURL` | The publicly reachable base URL of your G5API instance (e.g. `https://api.example.com`). Steam uses this to construct the callback URL. |
+| `server.clientHome` | The URL of your frontend. Users are redirected here after a successful login. |
+| `server.sharedSecret` | A long random string used to sign session cookies. |
+
+```json config/production.json
+{
+  "server": {
+    "steamAPIKey": "YOUR_STEAM_API_KEY",
+    "apiURL": "https://api.example.com",
+    "clientHome": "https://app.example.com",
+    "sharedSecret": "a-long-random-secret"
+  }
+}
+```
+
+<Warning>
+The `apiURL` value must exactly match the domain and path that Steam sends the callback to. If it does not match, Steam will reject the OpenID assertion and the login will fail.
+</Warning>
+
+## Admin and super_admin assignment
+
+Admin roles are determined by Steam ID at login time. G5API reads two comma-separated lists from the configuration and compares the authenticated user's Steam ID against them.
+
+```json config/production.json
+{
+  "admins": {
+    "steam_ids": "76561197960287930,76561197960287931"
+  },
+  "super_admins": {
+    "steam_ids": "76561197960287932"
+  }
+}
+```
+
+- A Steam ID in `admins.steam_ids` sets `admin = 1` on the user record.
+- A Steam ID in `super_admins.steam_ids` sets `super_admin = 1`. Super admin takes precedence.
+- Role flags are updated on every login, so adding or removing a Steam ID from the config takes effect on next sign-in.
+
+<Note>
+These lists are read from the config file at runtime. You do not need to restart the server to change them — changes apply on the next login.
+</Note>
+
+## Session storage
+
+By default, sessions are stored in memory. For production deployments with multiple processes or containers, enable Redis session storage:
+
+```json
+{
+  "server": {
+    "useRedis": true,
+    "redisUrl": "redis://localhost:6379"
+  }
+}
+```
+
+Sessions expire after 24 hours (`maxAge: 86400000` ms).

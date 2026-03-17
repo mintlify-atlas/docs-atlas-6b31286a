@@ -1,0 +1,271 @@
+---
+title: "Manual deployment"
+description: "Run G5API directly on a Linux server without Docker using PM2."
+---
+
+This guide walks through deploying G5API on a bare server. You will install dependencies, build the TypeScript source, configure the production database, and manage the process with PM2.
+
+<Note>
+  Docker Compose is the recommended approach for most users. Use manual deployment when you need fine-grained control over the server environment or are integrating G5API into an existing stack.
+</Note>
+
+## Prerequisites
+
+Install the following before proceeding:
+
+| Requirement | Minimum version | Notes |
+| --- | --- | --- |
+| Node.js | 16.17.0 | 18.x recommended |
+| Yarn | Any stable | Install via `npm i -g yarn` |
+| MySQL or MariaDB | 5.7+ / 10.3+ | UTF8MB4 charset required |
+| Redis | 6.x | Required for session storage |
+| PM2 | Any stable | Install via `npm i -g pm2` |
+
+## Installation
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/PhlexPlexico/G5API.git
+    cd G5API
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    ```bash
+    yarn
+    ```
+  </Step>
+
+  <Step title="Copy and edit the production config">
+    ```bash
+    cp config/production.json.template config/production.json
+    ```
+
+    Open `config/production.json` and fill in every value. The template uses shell-style placeholders (`$VARIABLE`) which you replace with literal values:
+
+    ```json
+    {
+      "server": {
+        "port": 3301,
+        "hostname": "https://api.example.com",
+        "dbKey": "a-long-random-secret-key",
+        "steamAPIKey": "YOUR_STEAM_API_KEY",
+        "sharedSecret": "shared-secret-with-cs2-plugin",
+        "clientHome": "https://example.com",
+        "useRedis": true,
+        "apiURL": "https://api.example.com/api",
+        "uploadDemos": true,
+        "localLoginEnabled": false,
+        "redisUrl": "redis://:yourpassword@127.0.0.1:6379",
+        "redisTTL": 86400
+      },
+      "production": {
+        "driver": "mysql",
+        "user": "get5",
+        "password": "yourpassword",
+        "database": "get5",
+        "multipleStatements": true,
+        "flags": { "ENV": "MYSQL_FLAGS" },
+        "host": "127.0.0.1",
+        "port": 3306,
+        "connectionLimit": 15
+      },
+      "admins": {
+        "steam_ids": "76561198000000001"
+      },
+      "super_admins": {
+        "steam_ids": "76561198000000001"
+      }
+    }
+    ```
+
+    See [Configuration overview](/configuration/overview) for a full description of every field.
+  </Step>
+
+  <Step title="Build the TypeScript source">
+    ```bash
+    yarn build
+    ```
+
+    This compiles TypeScript into `./dist` using `tsc`.
+  </Step>
+</Steps>
+
+## Database setup
+
+Create and migrate the production database. The database user must have `CREATE DATABASE` privileges for the first command.
+
+```bash
+yarn migrate-create-prod && yarn migrate-prod-upgrade
+```
+
+- `migrate-create-prod` — creates the `get5` database if it does not exist.
+- `migrate-prod-upgrade` — applies all pending schema migrations.
+
+<Warning>
+  On Windows, `migrate-create-prod` may fail because `MYSQL_FLAGS` cannot be set inline. Create the database manually in MySQL and then run only `yarn migrate-prod-upgrade`.
+</Warning>
+
+For future upgrades, run only the upgrade command — it will not drop existing data:
+
+```bash
+yarn migrate-prod-upgrade
+```
+
+## Starting with PM2
+
+G5API ships with a PM2 ecosystem file, `prodrun.json`:
+
+```json
+{
+  "apps": [
+    {
+      "name": "G5API",
+      "script": "./dist/bin/www.js",
+      "instances": 1,
+      "exec_mode": "fork",
+      "instance_var": "INSTANCE_ID",
+      "env": {
+        "NODE_ENV": "production"
+      }
+    }
+  ]
+}
+```
+
+Start the application:
+
+```bash
+yarn startprod
+```
+
+This runs `pm2 start ./prodrun.json --name "G5API"`, which launches `./dist/bin/www.js` under the `G5API` process name.
+
+## Managing the process
+
+| Task | Command |
+| --- | --- |
+| Start | `yarn startprod` |
+| Restart | `yarn restartprod` |
+| Stop and delete | `yarn stopprod` |
+
+Under the hood these run:
+
+```bash
+# startprod
+pm2 start ./prodrun.json --name "G5API"
+
+# restartprod
+pm2 restart G5API
+
+# stopprod
+pm2 stop G5API; pm2 delete G5API
+```
+
+To make PM2 start G5API automatically after a server reboot:
+
+```bash
+pm2 startup
+pm2 save
+```
+
+## Viewing logs
+
+View recent logs:
+
+```bash
+pm2 logs G5API
+```
+
+Follow the log stream:
+
+```bash
+pm2 logs G5API --lines 100
+```
+
+Open the PM2 real-time monitor:
+
+```bash
+pm2 monit
+```
+
+## Reverse proxy setup
+
+G5API listens on port `3301` by default. In production you should put a reverse proxy in front of it to handle HTTPS termination.
+
+<Tabs>
+  <Tab title="Nginx">
+    ```nginx
+    server {
+        listen 80;
+        server_name api.example.com;
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name api.example.com;
+
+        ssl_certificate     /etc/letsencrypt/live/api.example.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/api.example.com/privkey.pem;
+
+        location / {
+            proxy_pass         http://127.0.0.1:3301;
+            proxy_http_version 1.1;
+            proxy_set_header   Upgrade $http_upgrade;
+            proxy_set_header   Connection 'upgrade';
+            proxy_set_header   Host $host;
+            proxy_cache_bypass $http_upgrade;
+        }
+    }
+    ```
+
+    Reload Nginx after saving:
+
+    ```bash
+    sudo nginx -t && sudo systemctl reload nginx
+    ```
+  </Tab>
+
+  <Tab title="Caddy">
+    ```caddyfile
+    api.example.com {
+        reverse_proxy 127.0.0.1:3301
+    }
+    ```
+
+    Caddy handles TLS automatically. Reload with:
+
+    ```bash
+    caddy reload
+    ```
+  </Tab>
+
+  <Tab title="Apache">
+    ```apache
+    <VirtualHost *:443>
+        ServerName api.example.com
+
+        SSLEngine on
+        SSLCertificateFile    /etc/letsencrypt/live/api.example.com/fullchain.pem
+        SSLCertificateKeyFile /etc/letsencrypt/live/api.example.com/privkey.pem
+
+        ProxyPreserveHost On
+        ProxyPass        / http://127.0.0.1:3301/
+        ProxyPassReverse / http://127.0.0.1:3301/
+    </VirtualHost>
+    ```
+
+    Enable the required modules and reload:
+
+    ```bash
+    sudo a2enmod proxy proxy_http ssl
+    sudo systemctl reload apache2
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+  Make sure `APIURL` in `config/production.json` reflects the public HTTPS URL that clients will use to reach the API, including any path prefix.
+</Tip>

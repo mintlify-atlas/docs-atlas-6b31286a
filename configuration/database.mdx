@@ -1,0 +1,176 @@
+---
+title: "Database"
+description: "MySQL/MariaDB connection configuration, MYSQL_FLAGS usage, and migration commands for G5API."
+---
+
+G5API requires a MySQL or MariaDB database. The database connection is configured in the environment-specific block of your config file (the key matches the environment name: `development`, `production`, or `test`).
+
+## Connection parameters
+
+The following parameters appear in every environment's database block:
+
+```json production.json
+{
+  "production": {
+    "driver": "mysql",
+    "user": "get5_user",
+    "password": "your_password",
+    "database": "get5",
+    "multipleStatements": true,
+    "flags": { "ENV": "MYSQL_FLAGS" },
+    "host": "127.0.0.1",
+    "port": 3306,
+    "connectionLimit": 15
+  }
+}
+```
+
+<AccordionGroup>
+  <Accordion title="driver">
+    Always `"mysql"`. G5API uses the `db-migrate-mysql` adapter, which is compatible with both MySQL and MariaDB.
+  </Accordion>
+
+  <Accordion title="user">
+    The MySQL user that G5API connects as. This user needs `CREATE`, `SELECT`, `INSERT`, `UPDATE`, and `DELETE` privileges on the target database. The `CREATE` privilege is only needed when running migrations.
+
+    **Development default:** `get5_user`
+  </Accordion>
+
+  <Accordion title="password">
+    Password for the database user. Left empty by default in the development template; always set a strong password in production.
+  </Accordion>
+
+  <Accordion title="database">
+    The name of the database schema G5API reads and writes to.
+
+    | Environment | Default name |
+    |---|---|
+    | `development` | `get5dev` |
+    | `production` | `get5` |
+    | `test` | `get5test` |
+  </Accordion>
+
+  <Accordion title="host">
+    Hostname or IP address of the database server. Use `127.0.0.1` for a local server, or the Docker service name (e.g., `db`) when running in a Docker network.
+
+    **Development default:** `127.0.0.1`
+  </Accordion>
+
+  <Accordion title="port">
+    Port the database server listens on. **Default:** `3306`.
+  </Accordion>
+
+  <Accordion title="connectionLimit">
+    Maximum number of simultaneous connections in the pool. **Default:** `15`. Increase this value if you see connection timeout errors under high load.
+  </Accordion>
+
+  <Accordion title="multipleStatements">
+    Must be `true`. The migration scripts execute multi-statement SQL in a single query call.
+  </Accordion>
+</AccordionGroup>
+
+## MYSQL_FLAGS
+
+The `flags` object in the database config reads a value from the `MYSQL_FLAGS` environment variable:
+
+```json
+"flags": { "ENV": "MYSQL_FLAGS" }
+```
+
+This is used during database creation. The `migrate-create-*` scripts set `MYSQL_FLAGS="-CONNECT_WITH_DB"` to tell the MySQL driver to connect without specifying a database first — required when the database does not yet exist:
+
+```bash
+MYSQL_FLAGS="-CONNECT_WITH_DB" db-migrate --env production \
+  --config config/production.json db:create get5
+```
+
+You do not need to set `MYSQL_FLAGS` manually in your config file. The migration scripts handle it automatically.
+
+## Migration commands
+
+G5API uses [`db-migrate`](https://db-migrate.readthedocs.io/) to create and evolve the database schema. All commands are run with Yarn from the project root.
+
+<Tabs>
+  <Tab title="Development">
+    **Create and populate the development database from scratch:**
+
+    ```bash
+    yarn migrate-create-dev && yarn migrate-dev-upgrade
+    ```
+
+    <Warning>
+    `migrate-create-dev` drops and recreates the `get5dev` database. All existing data will be lost.
+    </Warning>
+
+    **Apply pending migrations only (preserve data):**
+
+    ```bash
+    yarn migrate-dev-upgrade
+    ```
+
+    **Roll back the most recent migration:**
+
+    ```bash
+    yarn migrate-dev-downgrade
+    ```
+  </Tab>
+
+  <Tab title="Production">
+    **Create and populate the production database from scratch:**
+
+    ```bash
+    yarn migrate-create-prod && yarn migrate-prod-upgrade
+    ```
+
+    **Apply pending migrations only (safe for existing data):**
+
+    ```bash
+    yarn migrate-prod-upgrade
+    ```
+
+    This is the command to run when upgrading an existing production deployment. It creates any missing tables but does not drop or truncate existing ones.
+
+    **Roll back the most recent migration:**
+
+    ```bash
+    yarn migrate-prod-downgrade
+    ```
+
+    <Note>
+    On Windows, `migrate-create-prod` may not work due to how the shell handles the `MYSQL_FLAGS` variable. Create the database manually in MySQL, then run `yarn migrate-prod-upgrade`.
+    </Note>
+  </Tab>
+
+  <Tab title="Test">
+    **Create and populate the test database:**
+
+    ```bash
+    yarn migrate-create-test && yarn migrate-test-upgrade
+    ```
+
+    The `yarn test` script runs this automatically before executing the test suite. You should not need to run it manually.
+  </Tab>
+</Tabs>
+
+## Schema overview
+
+Migrations build the following tables. The initial migration creates the core tables; subsequent migrations add columns and new tables incrementally.
+
+| Table | Description |
+|---|---|
+| `user` | Registered users. Stores Steam ID, display name, admin flags, profile images, and encrypted API key. |
+| `game_server` | CS2 game servers. Stores IP, port, RCON password, display name, and in-use status. |
+| `team` | Teams. Stores name, flag, logo, and tag. |
+| `team_auth_names` | Player auth entries (Steam IDs) for each team. |
+| `season` | Tournament seasons with start and end dates. |
+| `match` | Matches between two teams. Stores scores, status, veto pool, side type, and match configuration. |
+| `match_spectator` | Steam IDs of spectators allowed in a match. |
+| `map_stats` | Per-map scores and demo file path for each match. |
+| `player_stats` | Per-player statistics per map: kills, deaths, assists, damage, clutches, and more. |
+| `match_audit` | Audit log of commands and changes made to each match. |
+| `veto` | Veto history for each match (map picks and bans). |
+| `map_list` | Per-user map pool for use in match creation. |
+
+<Note>
+The `db_migrations` table is created automatically by `db-migrate` to track which migration files have been applied.
+</Note>

@@ -1,0 +1,106 @@
+---
+title: 'Demo upload'
+description: 'Upload CS2 demo files from the game server to G5API for storage and retrieval.'
+---
+
+G5API can receive `.dem` files uploaded directly from the game server after a map ends. Demos are compressed with DEFLATE, stored as `.zip` files under `public/demos/`, and linked to the corresponding map stats record.
+
+<Warning>
+  Demo uploads must be enabled in the server configuration. If `server.uploadDemos` is `false`, all upload requests return `403 Forbidden`.
+</Warning>
+
+## Enable demo uploads
+
+In your G5API configuration file, set:
+
+```json
+{
+  "server": {
+    "uploadDemos": true
+  }
+}
+```
+
+---
+
+## Upload a demo file
+
+```
+POST /v2/demo
+```
+
+Uploads a binary demo file for a completed map. The request body must be the raw `.dem` file as `application/octet-stream`. G5API compresses it to a `.zip` file and stores it in `public/demos/`.
+
+<Note>
+  Uploads are only accepted within **8 minutes** of the map's recorded end time. Requests outside this window return `401 Unauthorized`.
+</Note>
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  The match API key. Must match the `api_key` for the match in the database.
+</ParamField>
+
+<ParamField header="Get5-MatchId" type="string" required>
+  The G5API match ID.
+</ParamField>
+
+<ParamField header="Get5-MapNumber" type="string" required>
+  Zero-indexed map number within the series.
+</ParamField>
+
+<ParamField header="Get5-FileName" type="string" required>
+  The demo filename as defined by `get5_demo_name_format` on the game server (e.g., `match42_map0.dem`). This value determines the stored filename; the `.dem` extension is replaced with `.zip`.
+</ParamField>
+
+### Request body
+
+The raw binary content of the `.dem` file. Set `Content-Type: application/octet-stream`.
+
+The maximum supported file size is **2 GB**.
+
+### Responses
+
+<ResponseField name="message" type="string">
+  `"Success"` on a successful upload.
+</ResponseField>
+
+| Status | Description |
+| --- | --- |
+| `200` | Demo received, compressed, and stored. Map stats record updated with the demo path. |
+| `401` | Missing or invalid API key, missing required headers, or upload window expired. |
+| `403` | Demo uploads are disabled (`server.uploadDemos` is `false`). |
+| `404` | No map stats record found for the given match and map number. |
+| `500` | Server error during file write or database update. |
+
+### Example request
+
+```bash
+curl -X POST https://your-g5api-host/v2/demo \
+  -H "Authorization: supersecretapikey" \
+  -H "Get5-MatchId: 42" \
+  -H "Get5-MapNumber: 0" \
+  -H "Get5-FileName: match42_map0.dem" \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @match42_map0.dem
+```
+
+### Example response
+
+```json
+{
+  "message": "Success"
+}
+```
+
+---
+
+## Demo storage
+
+Uploaded demos are stored at:
+
+```
+public/demos/<Get5-FileName>.zip
+```
+
+The `demoFile` column in the `map_stats` table is updated with the zip filename. You can retrieve the demo path via the map stats API after a successful upload.

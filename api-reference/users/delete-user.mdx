@@ -1,0 +1,20 @@
+---
+title: 'Delete user'
+description: 'There is no delete user endpoint in G5API. User removal must be done directly in the database.'
+---
+
+<Warning>
+G5API does not expose a `DELETE /users/:user_id` HTTP endpoint. The users route does not implement a delete handler.
+</Warning>
+
+To remove a user from the system, you must delete the record directly from the `user` table in the database.
+
+```sql
+DELETE FROM user WHERE id = ?;
+```
+
+Before deleting a user, check for and handle any foreign key references in related tables such as `match`, `team`, `player_stats`, and `map_stats`.
+
+<Note>
+If you need user deletion functionality in your deployment, consider submitting a feature request or contributing a DELETE endpoint to the [G5API repository](https://github.com/PhlexPlexico/G5API).
+</Note>

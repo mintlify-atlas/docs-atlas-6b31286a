@@ -1,80 +1,179 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get G5API running in minutes using Docker Compose. This guide sets up the API, a MariaDB database, Redis, and optionally a Caddy reverse proxy and the G5V frontend."
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+Before you begin, make sure you have the following installed:
 
-### Step 1: Set up your local environment
+- [Docker](https://docs.docker.com/get-docker/) (Engine 20.10+)
+- [Docker Compose](https://docs.docker.com/compose/install/) (v1.29+ or the `docker compose` plugin)
+- A [Steam API key](https://steamcommunity.com/dev/apikey) if you plan to use Steam OAuth
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Note>
+Docker Compose is the recommended way to run G5API. It handles the database, Redis, and the API container in a single command with no manual dependency installation.
+</Note>
 
-### Step 2: Deploy your changes
+## Set up with Docker Compose
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+<Steps>
+  <Step title="Create a Docker network bridge">
+    G5API uses an external Docker network named `get5`. Create it before starting the stack:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```bash
+    docker network create -d bridge get5
+    ```
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Download the docker-compose.yml file">
+    Fetch the compose file from the repository:
 
-### Step 3: Go live
+    ```bash
+    curl -O https://raw.githubusercontent.com/PhlexPlexico/G5API/master/docker-compose.yml
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    Or clone the full repository if you want access to all config templates:
+
+    ```bash
+    git clone https://github.com/PhlexPlexico/G5API.git
+    cd G5API
+    ```
+  </Step>
+
+  <Step title="Configure required environment variables">
+    Open `docker-compose.yml` and fill in the values under the `g5api` service. The following variables are required:
+
+    | Variable | Description |
+    |---|---|
+    | `DBKEY` | 16-byte AES key used to encrypt sensitive database fields |
+    | `STEAMAPIKEY` | Your Steam Web API key for OAuth and player lookups |
+    | `SHAREDSECRET` | Secret string used to sign Express sessions |
+    | `HOSTNAME` | Public URL of your G5API instance (e.g. `https://yourdomain.com`) |
+    | `CLIENTHOME` | Public URL of your frontend (e.g. `https://yourdomain.com`) |
+    | `APIURL` | Full API base URL (e.g. `https://yourdomain.com/api`) |
+    | `SQLPASSWORD` | Password for the `get5` database user |
+    | `MYSQL_PASSWORD` | Same password, set on the `get5db` service |
+    | `MYSQL_ROOT_PASSWORD` | Root password for the MariaDB service |
+
+    The default compose file also sets these values which you should review:
+
+    ```yaml
+    environment:
+      - NODE_ENV=production
+      - PORT=3301
+      - SQLUSER=get5
+      - SQLPORT=3306
+      - DATABASE=get5
+      - SQLHOST=get5db
+      - REDISURL=redis://:super_secure_password_change_me@redis:6379
+      - REDISTTL=86400
+      - USEREDIS=true
+      - UPLOADDEMOS=true
+      - LOCALLOGINS=false
+    ```
+
+    <Warning>
+    Change the Redis password in both the `redis` service command and the `REDISURL` variable. The default value `super_secure_password_change_me` is not safe for production.
+    </Warning>
+
+    The optional `ADMINS` and `SUPERADMINS` variables accept comma-separated Steam IDs (e.g. `76561198000000001,76561198000000002`). Super admins have full access to all API endpoints.
+  </Step>
+
+  <Step title="Configure the reverse proxy hostname">
+    The compose file includes a Caddy reverse proxy. Replace all occurrences of `localhost` in the `caddy`-related labels with your actual hostname. These appear on lines 48, 54, 56, 57, and 80 of the default file.
+
+    ```yaml
+    labels:
+      caddy: yourdomain.com
+      caddy.handle_path: /api/*
+      caddy.handle_path.0_reverse_proxy: "{{upstreams 3301}}"
+    ```
+
+    <Tip>
+    If you already have NGINX, Apache, or another reverse proxy, remove the `caddy` service and all `caddy.*` labels from the compose file. G5API will still be accessible on port 3301.
+    </Tip>
+  </Step>
+
+  <Step title="Start the stack">
+    Start all services in detached mode:
+
+    ```bash
+    docker compose up -d
+    ```
+
+    On first run, Docker pulls the required images and the G5API container runs database migrations automatically before starting the server. This may take a few minutes.
+
+    To watch the startup logs:
+
+    ```bash
+    docker container logs -f G5API
+    ```
+  </Step>
+
+  <Step title="Verify the API is running">
+    Once the container is healthy, verify the API responds:
+
+    <CodeGroup>
+
+    ```bash Check login status
+    curl http://localhost:3301/isloggedin
+    ```
+
+    ```bash Open Swagger UI
+    # Visit in your browser:
+    # http://localhost:3301/api-docs
+    ```
+
+    </CodeGroup>
+
+    A successful response from `/isloggedin` looks like:
+
+    ```json
+    { "isLoggedIn": false }
+    ```
+
+    The Swagger UI at `/api-docs` lists every available endpoint and lets you test requests directly from your browser.
+  </Step>
+</Steps>
+
+## Services in the default stack
+
+| Service | Image | Purpose |
+|---|---|---|
+| `g5api` | `ghcr.io/phlexplexico/g5api:latest` | The G5API application |
+| `get5db` | `yobasystems/alpine-mariadb` | MariaDB database |
+| `redis` | `redis:6` | Session store and cache |
+| `caddy` | `lucaslorentz/caddy-docker-proxy:ci-alpine` | Reverse proxy with automatic HTTPS |
+| `g5v` | `ghcr.io/phlexplexico/g5v:latest` | Optional G5V frontend |
+
+## Troubleshooting
+
+If the container fails to start, inspect the logs:
+
+```bash
+docker container logs G5API
+```
+
+Common issues:
+
+- **Database connection refused** — The `g5api` service depends on `get5db`. If the database hasn't finished initializing, restart with `docker compose restart g5api`.
+- **Redis authentication failed** — Ensure the password in `REDISURL` matches the `--requirepass` argument in the `redis` service command.
+- **Port 3301 already in use** — Change the host port in the `ports` mapping on the `g5api` service.
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Configuration reference" icon="sliders" href="/configuration/overview">
+    Full reference for all server, database, and authentication settings
+  </Card>
+  <Card title="Manual installation" icon="wrench" href="/installation">
+    Install without Docker using Node.js, MySQL, and Redis directly
+  </Card>
+  <Card title="Docker deployment guide" icon="docker" href="/deployment/docker-compose">
+    Advanced Docker Compose options including TLS and custom networks
+  </Card>
+  <Card title="API reference" icon="code" href="/api-reference/overview">
+    Browse all REST endpoints and authentication options
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

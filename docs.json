@@ -1,122 +1,160 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "G5API",
+  "theme": "sequoia",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#848c8e",
+    "light": "#11161e",
+    "dark": "#cfd0d2"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/2b01fe20-c04b-4a1d-a2f9-1d2789c50a7a.jpg",
+  "logo": {
+    "light": "https://media.brand.dev/5ffd6ce4-2434-4b4b-920a-f8cacac8b48b.svg",
+    "dark": "https://media.brand.dev/5ffd6ce4-2434-4b4b-920a-f8cacac8b48b.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/PhlexPlexico/G5API"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/PhlexPlexico/G5API"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "installation"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Configuration",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "configuration/overview",
+              "configuration/environment-variables",
+              "configuration/database",
+              "configuration/redis",
+              "configuration/steam-oauth"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Deployment",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "deployment/docker",
+              "deployment/docker-compose",
+              "deployment/manual"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Authentication",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "authentication/steam-oauth",
+              "authentication/local-login",
+              "authentication/api-keys"
+            ]
+          },
+          {
+            "group": "Plugin Integration",
+            "pages": [
+              "plugins/overview",
+              "plugins/matchzy",
+              "plugins/pugsharp",
+              "plugins/get5"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Overview",
             "pages": [
-              "api-reference/introduction"
+              "api-reference/overview",
+              "api-reference/authentication"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Users",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api-reference/users/get-users",
+              "api-reference/users/create-user",
+              "api-reference/users/update-user",
+              "api-reference/users/delete-user"
+            ]
+          },
+          {
+            "group": "Teams",
+            "pages": [
+              "api-reference/teams/get-teams",
+              "api-reference/teams/create-team",
+              "api-reference/teams/update-team",
+              "api-reference/teams/delete-team"
+            ]
+          },
+          {
+            "group": "Matches",
+            "pages": [
+              "api-reference/matches/get-matches",
+              "api-reference/matches/create-match",
+              "api-reference/matches/update-match",
+              "api-reference/matches/cancel-match"
+            ]
+          },
+          {
+            "group": "Servers",
+            "pages": [
+              "api-reference/servers/get-servers",
+              "api-reference/servers/create-server",
+              "api-reference/servers/update-server",
+              "api-reference/servers/delete-server"
+            ]
+          },
+          {
+            "group": "Seasons",
+            "pages": [
+              "api-reference/seasons/get-seasons",
+              "api-reference/seasons/create-season",
+              "api-reference/seasons/update-season",
+              "api-reference/seasons/delete-season"
+            ]
+          },
+          {
+            "group": "Statistics",
+            "pages": [
+              "api-reference/stats/map-stats",
+              "api-reference/stats/player-stats",
+              "api-reference/stats/leaderboard"
+            ]
+          },
+          {
+            "group": "Maps",
+            "pages": [
+              "api-reference/maps/get-maps",
+              "api-reference/maps/create-map",
+              "api-reference/maps/update-map"
+            ]
+          },
+          {
+            "group": "Game Server Events (v2)",
+            "pages": [
+              "api-reference/v2/overview",
+              "api-reference/v2/events",
+              "api-reference/v2/demos",
+              "api-reference/v2/backups"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

@@ -1,0 +1,71 @@
+---
+title: "Create map"
+description: "Add a map to the authenticated user's custom map pool."
+---
+
+```
+POST /maps
+```
+
+Adds a new map entry to the authenticated user's map list. The map is associated with the user's account automatically.
+
+<Warning>
+  Requires authentication.
+</Warning>
+
+## Request body
+
+Send a JSON array containing one map object.
+
+<ParamField body="map_name" type="string" required>
+  Technical map name used by CS2, e.g. `de_dust2`. This is the name passed to the game server.
+</ParamField>
+
+<ParamField body="map_display_name" type="string">
+  Human-readable name shown in the UI, e.g. `Dust II`.
+</ParamField>
+
+<ParamField body="enabled" type="boolean" default="true">
+  Whether the map should be active in the pool. Defaults to `true`.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  ID of the newly created map list entry.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-g5api-host/maps \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[
+    {
+      "map_name": "de_vertigo",
+      "map_display_name": "Vertigo",
+      "enabled": true
+    }
+  ]'
+```
+
+```json 200 - Success
+{
+  "message": "MapList created successfully.",
+  "id": 5
+}
+```
+
+```json 500 - Server error
+{
+  "message": "Error: ..."
+}
+```
+
+</CodeGroup>

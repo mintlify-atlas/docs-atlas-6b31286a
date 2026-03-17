@@ -1,0 +1,186 @@
+---
+title: 'Update match'
+description: 'Update match fields such as server assignment, scores, veto results, and settings.'
+---
+
+## `PUT /matches`
+
+Updates an existing match. Requires authentication. The caller must own the match or be a super admin.
+
+<Warning>
+This endpoint will end the match on the old game server and load it on the new one if `server_id` changes and `ignore_server` is not set. If forfeit, cancelled, or `end_time` is set, the server is released (`in_use` set to `0`).
+</Warning>
+
+### Request body
+
+The request body is a JSON array containing a single update object. Only provide the fields you want to change — omitted fields are left unchanged.
+
+#### Required fields
+
+<ParamField body="match_id" type="integer" required>
+  ID of the match to update.
+</ParamField>
+
+#### Updatable fields
+
+<ParamField body="server_id" type="integer">
+  Reassign the match to a different game server. The API will end the current get5 match, mark the old server as free, and load the config on the new server.
+</ParamField>
+
+<ParamField body="season_id" type="integer">
+  Associate the match with a season.
+</ParamField>
+
+<ParamField body="start_time" type="string">
+  ISO 8601 match start timestamp.
+</ParamField>
+
+<ParamField body="end_time" type="string">
+  ISO 8601 match end timestamp. Setting this value causes the API to release the game server.
+</ParamField>
+
+<ParamField body="winner" type="integer">
+  Team ID of the match winner.
+</ParamField>
+
+<ParamField body="forfeit" type="integer">
+  Set to `1` to mark the match as forfeited. This releases the game server.
+</ParamField>
+
+<ParamField body="cancelled" type="integer">
+  Set to `1` to mark the match as cancelled. This releases the game server.
+</ParamField>
+
+<ParamField body="team1_score" type="integer">
+  Number of maps won by team one.
+</ParamField>
+
+<ParamField body="team2_score" type="integer">
+  Number of maps won by team two.
+</ParamField>
+
+<ParamField body="private_match" type="boolean">
+  Toggle match visibility.
+</ParamField>
+
+<ParamField body="veto_first" type="string">
+  Change which team vetos first: `team1` or `team2`.
+</ParamField>
+
+<ParamField body="veto_mappool" type="string">
+  Override the map pool. Space-separated map names.
+</ParamField>
+
+<ParamField body="side_type" type="string">
+  Side selection mode: `standard`, `always_knife`, or `never_knife`.
+</ParamField>
+
+<ParamField body="enforce_teams" type="boolean">
+  Whether the server enforces team rosters. Cannot be changed on PUG matches — it is always `0` for PUGs.
+</ParamField>
+
+<ParamField body="players_per_team" type="integer">
+  Number of active players per team.
+</ParamField>
+
+<ParamField body="min_spectators_to_ready" type="integer">
+  Number of spectators required to ready up.
+</ParamField>
+
+<ParamField body="map_sides" type="string">
+  Comma-separated starting sides per map.
+</ParamField>
+
+<ParamField body="wingman" type="boolean">
+  Enable or disable Wingman mode.
+</ParamField>
+
+<ParamField body="spectator_auths" type="object">
+  Add spectators to the match. Keys are Steam IDs, values are `steamid;nickname` strings.
+</ParamField>
+
+<ParamField body="match_cvars" type="object">
+  Append additional CVARs to the match. Existing CVARs are not removed.
+</ParamField>
+
+<ParamField body="plugin_version" type="string">
+  get5 plugin version string.
+</ParamField>
+
+<ParamField body="user_id" type="integer">
+  Reassign match ownership. Super admin only.
+</ParamField>
+
+<ParamField body="ignore_server" type="boolean" default="false">
+  When `true`, server-side actions (end match, load config on new server) are skipped even if `server_id` changes.
+</ParamField>
+
+### Veto map pool auto-update
+
+When picks exist in the `veto` table for a match, the API automatically recalculates `veto_mappool` and `max_maps` from the picked maps. If the calculated pool equals the existing `veto_mappool`, no update is applied (the match has already begun).
+
+### Response
+
+<ResponseField name="message" type="string">
+  `"Match updated successfully!"` or `"Match updated successfully! Please move over the last backup from the old server to the new one!"` when the server changed.
+</ResponseField>
+
+**Status codes**
+
+| Code | Description |
+|------|-------------|
+| 200  | Update applied successfully. |
+| 401  | Match is already finished or server is in use. |
+| 403  | User does not own the match or the target server. |
+| 404  | Match not found. |
+| 412  | No update data provided. |
+| 500  | Server error. |
+
+### Examples
+
+<CodeGroup>
+
+```bash Assign a server
+curl -X PUT https://your-api-host/matches \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '[{
+    "match_id": 42,
+    "server_id": 5
+  }]'
+```
+
+```bash Record scores
+curl -X PUT https://your-api-host/matches \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '[{
+    "match_id": 42,
+    "team1_score": 2,
+    "team2_score": 1,
+    "winner": 10,
+    "end_time": "2024-06-01T16:45:00.000Z"
+  }]'
+```
+
+```bash Add match CVARs
+curl -X PUT https://your-api-host/matches \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '[{
+    "match_id": 42,
+    "match_cvars": {
+      "mp_maxrounds": "30"
+    }
+  }]'
+```
+
+</CodeGroup>
+
+**Example response**
+
+```json
+{
+  "message": "Match updated successfully!"
+}
+```

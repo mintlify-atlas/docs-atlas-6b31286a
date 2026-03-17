@@ -1,0 +1,115 @@
+---
+title: 'Match backups'
+description: 'Upload and manage round backup files for CS2 matches managed by G5API.'
+---
+
+The game server plugin automatically creates backup files at the end of each round. These `.cfg` files can be uploaded to G5API for safe storage and can be used to restore a match to a specific round if needed.
+
+When a backup is restored on the game server, the plugin fires a [`backup_loaded`](/api-reference/v2/events#backup-loaded) event to notify G5API.
+
+---
+
+## Upload a backup file
+
+```
+POST /v2/backup
+```
+
+Uploads a round backup `.cfg` file from the game server. G5API stores the file under `public/backups/<matchId>/` using a standardized filename derived from the match, map, and round numbers.
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  The match API key. Must match the `api_key` for the match in the database. The match must not be finalized.
+</ParamField>
+
+<ParamField header="Get5-MatchId" type="string" required>
+  The G5API match ID.
+</ParamField>
+
+<ParamField header="Get5-MapNumber" type="string" required>
+  Zero-indexed map number within the series.
+</ParamField>
+
+<ParamField header="Get5-RoundNumber" type="string" required>
+  Zero-indexed round number within the map. The value is `-1` if the match is not yet live.
+</ParamField>
+
+### Request body
+
+The raw binary content of the backup `.cfg` file. Set `Content-Type: application/octet-stream`.
+
+### Stored filename
+
+Files are saved using this naming convention:
+
+```
+public/backups/<matchId>/get5_backup_match<matchId>_map<mapNumber>_round<roundNumber>.cfg
+```
+
+For example, a backup for match 42, map 1, round 14 is stored at:
+
+```
+public/backups/42/get5_backup_match42_map1_round14.cfg
+```
+
+### Responses
+
+<ResponseField name="message" type="string">
+  `"Success"` on a successful upload.
+</ResponseField>
+
+| Status | Description |
+| --- | --- |
+| `200` | Backup file received and stored. |
+| `401` | Missing or invalid API key, match already finalized, or missing required headers. |
+| `500` | Server error during file write. |
+
+### Example request
+
+```bash
+curl -X POST https://your-g5api-host/v2/backup \
+  -H "Authorization: supersecretapikey" \
+  -H "Get5-MatchId: 42" \
+  -H "Get5-MapNumber: 1" \
+  -H "Get5-RoundNumber: 14" \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @get5_backup_match42_map1_round14.cfg
+```
+
+### Example response
+
+```json
+{
+  "message": "Success"
+}
+```
+
+---
+
+## Restoring a backup
+
+Backup restoration is initiated on the game server, not through the API. When a server operator restores a backup using the game server's `get5_loadbackup` command, the plugin sends a [`backup_loaded`](/api-reference/v2/events#backup-loaded) event to `POST /v2`.
+
+G5API processes this event by rolling back round data for the affected map to match the restored round state.
+
+<Note>
+  G5API does not provide an endpoint to trigger a backup restoration remotely. Restores must be initiated from the game server console or via RCON.
+</Note>
+
+---
+
+## Backup storage
+
+Backup files are organized by match:
+
+```
+public/
+  backups/
+    <matchId>/
+      get5_backup_match<matchId>_map0_round0.cfg
+      get5_backup_match<matchId>_map0_round1.cfg
+      ...
+```
+
+The directory `public/backups/<matchId>/` is created automatically on the first backup upload for a given match.

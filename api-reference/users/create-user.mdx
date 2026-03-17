@@ -1,0 +1,97 @@
+---
+title: 'Create user'
+description: 'Create a new user account. Requires admin privileges.'
+---
+
+```
+POST /users
+```
+
+Creates a new user in the system. The requester must be authenticated and have admin (`admin = 1`) or super admin (`super_admin = 1`) privileges.
+
+An API key is automatically generated and stored (encrypted) for the new user.
+
+<Warning>
+This endpoint is for admins creating users on behalf of others. Standard user registration is handled via `POST /register` using the local authentication flow.
+</Warning>
+
+## Authentication
+
+Required. The session user must pass `adminCheck` (admin or super admin).
+
+## Request body
+
+The body must be a JSON array with one user object at index `0`.
+
+<ParamField body="[0].steam_id" type="string" required>
+  Steam ID of the new user.
+</ParamField>
+
+<ParamField body="[0].name" type="string" required>
+  Display name for the user, typically sourced from Steam.
+</ParamField>
+
+<ParamField body="[0].admin" type="integer">
+  Set to `1` to grant admin privileges. Defaults to `0`.
+</ParamField>
+
+<ParamField body="[0].super_admin" type="integer">
+  Set to `1` to grant super admin privileges. Defaults to `0`.
+</ParamField>
+
+<ParamField body="[0].small_image" type="string">
+  URL for the small Steam avatar image.
+</ParamField>
+
+<ParamField body="[0].medium_image" type="string">
+  URL for the medium Steam avatar image.
+</ParamField>
+
+<ParamField body="[0].large_image" type="string">
+  URL for the large Steam avatar image.
+</ParamField>
+
+<ParamField body="[0].challonge_api_key" type="string">
+  Optional [Challonge API key](https://challonge.com/settings/developer). Stored encrypted.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  Confirmation message: `"User created successfully."`
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  Database ID of the newly created user.
+</ResponseField>
+
+## Errors
+
+| Status | Description |
+|--------|-------------|
+| `403` | Authenticated but not an admin. |
+| `500` | Internal server error. |
+
+## Example
+
+```bash
+curl -X POST http://localhost:3301/users \
+  -H 'Content-Type: application/json' \
+  -H 'Cookie: G5API=<session_cookie>' \
+  -d '[{
+    "steam_id": "76561198012345678",
+    "name": "PlayerOne",
+    "admin": 0,
+    "super_admin": 0,
+    "small_image": "https://avatars.akamai.steamstatic.com/abc123_small.jpg",
+    "medium_image": "https://avatars.akamai.steamstatic.com/abc123_medium.jpg",
+    "large_image": "https://avatars.akamai.steamstatic.com/abc123_full.jpg"
+  }]'
+```
+
+```json
+{
+  "message": "User created successfully.",
+  "id": 42
+}
+```

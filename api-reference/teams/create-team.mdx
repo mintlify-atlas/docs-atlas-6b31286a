@@ -1,0 +1,138 @@
+---
+title: "Create Team"
+description: "Create a new team in G5API."
+---
+
+<Note>
+  Requires authentication via a valid session cookie.
+</Note>
+
+**`POST /teams/`**
+
+Creates a new team owned by the authenticated user. An optional logo image (PNG or SVG) can be provided as a base64-encoded data URI. Player auth mappings are stored in `auth_name`.
+
+## Request Body
+
+The request body must be a JSON **array** with a single object.
+
+<ParamField body="[0].name" type="string" required>
+  Team name.
+</ParamField>
+
+<ParamField body="[0].flag" type="string">
+  Two-letter country code for the in-game flag (e.g., `US`, `DE`). See the [Steam Workshop flags reference](https://steamcommunity.com/sharedfiles/filedetails/?id=719079703).
+</ParamField>
+
+<ParamField body="[0].logo_file" type="string">
+  Base64-encoded image data URI. Supported formats:
+  - `data:image/png;base64,...`
+  - `data:image/svg+xml;base64,...`
+
+  A random 5-character alphanumeric filename is generated and stored on disk.
+</ParamField>
+
+<ParamField body="[0].tag" type="string">
+  Short abbreviation for the team (e.g., `NaVi`).
+</ParamField>
+
+<ParamField body="[0].public_team" type="integer">
+  `1` if the team is publicly visible, `0` if private.
+</ParamField>
+
+<ParamField body="[0].auth_name" type="object">
+  Map of Steam ID (as string key) → player metadata object.
+  <Expandable title="Player metadata object">
+    <ParamField body="name" type="string">
+      Player display name. Leave empty to use the Steam profile name.
+    </ParamField>
+    <ParamField body="captain" type="integer">
+      `1` if this player is the team captain, `0` otherwise.
+    </ParamField>
+    <ParamField body="coach" type="integer">
+      `1` if this player is the team coach, `0` otherwise.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  `"Team successfully inserted."`
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  The auto-generated ID of the newly created team.
+</ResponseField>
+
+## Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `401`  | User is not authenticated. |
+| `500`  | Internal server error (e.g., duplicate name, DB failure). |
+
+<CodeGroup>
+```bash curl
+curl -X POST https://your-g5api-host/teams/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[
+    {
+      "name": "NaVi",
+      "flag": "UA",
+      "tag": "NaVi",
+      "public_team": 1,
+      "auth_name": {
+        "76561198012345678": {
+          "name": "s1mple",
+          "captain": 1,
+          "coach": 0
+        },
+        "76561198087654321": {
+          "name": "electroNic",
+          "captain": 0,
+          "coach": 0
+        }
+      }
+    }
+  ]'
+```
+
+```json 200 OK
+{
+  "message": "Team successfully inserted.",
+  "id": 7
+}
+```
+</CodeGroup>
+
+---
+
+## Import Teams from Challonge
+
+<Note>
+  Requires authentication. Your account must have a Challonge API key configured.
+</Note>
+
+**`POST /teams/challonge`**
+
+Bulk-creates blank teams from a Challonge bracket. Team names and tags are set to the participant display names (truncated to 40 characters). No roster data is imported.
+
+<ParamField body="[0].tournament_id" type="string" required>
+  The Challonge tournament ID or URL slug (as documented in the [Challonge API](https://api.challonge.com/v1/documents/participants/index)).
+</ParamField>
+
+<CodeGroup>
+```bash curl
+curl -X POST https://your-g5api-host/teams/challonge \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[{"tournament_id": "my-tournament-slug"}]'
+```
+
+```json 200 OK
+{
+  "message": "Challonge teams imported successfully!"
+}
+```
+</CodeGroup>

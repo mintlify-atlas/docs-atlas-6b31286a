@@ -1,0 +1,154 @@
+---
+title: "Local login"
+description: "Username and password authentication for G5API. Local login is disabled by default and must be explicitly enabled in the server configuration."
+---
+
+G5API supports a username/password login flow in addition to Steam OAuth. This is useful for environments where users cannot or should not authenticate through Steam. Local login is implemented with [passport-local](https://github.com/jaredhanson/passport-local) and uses bcrypt for password hashing.
+
+<Warning>
+Local login is **disabled by default**. You must set `localLoginEnabled` to `true` in your server configuration before the `/login` and `/register` endpoints will accept requests.
+</Warning>
+
+## Enabling local login
+
+Set the `localLoginEnabled` flag in your configuration:
+
+```json config/production.json
+{
+  "server": {
+    "localLoginEnabled": true
+  }
+}
+```
+
+When this flag is `false`, both `/login` and `/register` return an error with the message `Sorry, local logins are disabled for this instance.`
+
+## Routes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/register` | Create a new local user account |
+| `POST` | `/login` | Authenticate and establish a session |
+| `GET` | `/logout` | Destroy the current session |
+
+## Registering a new user
+
+Send a `POST` request to `/register` with a JSON body. The `steam_id` field is required — it links the local account to a Steam profile and is used to look up the display name from Steam.
+
+### Request body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `username` | string | Yes | Username for login. Must be unique. |
+| `password` | string | Yes | Password. Stored as a bcrypt hash (cost factor 10). |
+| `steam_id` | string | Yes | Steam64 ID to associate with this account. Must be unique and a valid Steam64 ID. |
+
+```bash curl
+curl -X POST https://your-api.example.com/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "alice",
+    "password": "correct-horse-battery-staple",
+    "steam_id": "76561197960287930"
+  }'
+```
+
+### Success response
+
+```json
+{ "message": "Success!" }
+```
+
+### Error responses
+
+| Condition | Message |
+|-----------|---------|
+| Username or Steam ID already registered | `Username or SteamID already exists.` |
+| `steam_id` not provided | `Steam ID was not provided` |
+| Invalid Steam64 ID | `Not a valid Steam64 ID.` |
+| Local login disabled | `Sorry, local logins are disabled for this instance.` |
+
+<Note>
+On successful registration, G5API fetches the display name from Steam and creates a default map pool for the new user.
+</Note>
+
+## Logging in
+
+Send a `POST` request to `/login`. Passport's `local-login` strategy looks up the user by `username` and verifies the password with bcrypt.
+
+```bash curl
+curl -X POST https://your-api.example.com/login \
+  -H "Content-Type: application/json" \
+  -c cookies.txt \
+  -d '{
+    "username": "alice",
+    "password": "correct-horse-battery-staple"
+  }'
+```
+
+The `-c cookies.txt` flag saves the session cookie to a file so you can reuse it in subsequent requests.
+
+### Success response
+
+```json
+{ "message": "Success!" }
+```
+
+A `Set-Cookie` header is included in the response with the `G5API` session cookie (valid for 24 hours).
+
+### Error responses
+
+| Condition | Message |
+|-----------|---------|
+| Wrong username or password | `Invalid username or password.` |
+| Local login disabled | `Sorry, local logins are disabled for this instance.` |
+
+## Using the session cookie
+
+Once logged in, include the `G5API` session cookie with every subsequent request. Use `credentials: 'include'` in browser fetch calls, or pass the cookie file with curl.
+
+<Tabs>
+  <Tab title="curl">
+```bash
+# Reuse the saved cookie jar from login
+curl -X GET https://your-api.example.com/isloggedin \
+  -b cookies.txt
+```
+  </Tab>
+  <Tab title="fetch">
+```javascript
+const response = await fetch('https://your-api.example.com/isloggedin', {
+  credentials: 'include',
+});
+const user = await response.json();
+```
+  </Tab>
+</Tabs>
+
+## Logging out
+
+```bash
+curl -X GET https://your-api.example.com/logout \
+  -b cookies.txt
+```
+
+The server calls `req.logout()` to clear the Passport session and redirects to `/`. The session cookie is invalidated server-side.
+
+## Changing your password
+
+Authenticated users can update their password via `PUT /users`. Provide the current password in `old_password` and the new password in `password`.
+
+```bash
+curl -X PUT https://your-api.example.com/users \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '[{
+    "steam_id": "76561197960287930",
+    "old_password": "correct-horse-battery-staple",
+    "password": "new-secure-password"
+  }]'
+```
+
+<Tip>
+Admins can force-reset a user's password by sending `force_reset: true` in the update body. This sets the password field to `NULL`, requiring the user to go through a recovery flow.
+</Tip>

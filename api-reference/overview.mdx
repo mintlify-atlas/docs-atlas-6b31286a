@@ -1,0 +1,94 @@
+---
+title: 'API overview'
+description: 'Base URL, authentication methods, response format, rate limits, and available resources for the G5API REST API.'
+---
+
+G5API is a REST API that manages CS2 matches, teams, servers, seasons, and statistics. All responses are JSON. The Swagger UI is available at `/api-docs` when the server is running.
+
+## Base URL
+
+There is no fixed base URL — G5API is self-hosted. The default development server runs at:
+
+```
+http://localhost:3301
+```
+
+Replace this with your deployed host in all examples.
+
+## Content type
+
+All request bodies must use `Content-Type: application/json`. All responses return `Content-Type: application/json`.
+
+## Authentication
+
+G5API supports two authentication methods depending on the operation:
+
+| Method | Used for |
+|--------|----------|
+| Session cookie (`G5API`) | Browser clients — Steam OAuth or local login |
+| Bearer token (`Authorization: Bearer <api_key>`) | Game server events (v2 endpoints) |
+
+See [Authentication](/api-reference/authentication) for details on obtaining and using credentials.
+
+## Response format
+
+All successful responses return a JSON object. The shape varies by endpoint, but most wrap their payload in a named key:
+
+```json
+{ "users": [ ... ] }
+{ "user": { ... } }
+{ "message": "User created successfully.", "id": 42 }
+```
+
+## Error responses
+
+Errors return an appropriate HTTP status code and a `message` field:
+
+```json
+{ "message": "You are not authorized to do this." }
+```
+
+Common status codes:
+
+| Status | Meaning |
+|--------|---------|
+| `400` | Bad request — malformed body or missing fields |
+| `401` | Not authenticated |
+| `403` | Authenticated but not authorized |
+| `404` | Resource not found |
+| `412` | Precondition failed — nothing to update |
+| `500` | Internal server error — `message` contains the error string |
+
+## Rate limiting
+
+The v2 game server event endpoints are rate-limited to **30,000 requests per 15-minute window**, keyed by API key or IP address. Exceeding the limit returns:
+
+```
+Too many requests from this IP. Please try again in 15 minutes.
+```
+
+The standard REST endpoints (`/users`, `/teams`, `/matches`, etc.) do not have an enforced rate limit.
+
+## Swagger UI
+
+An interactive Swagger UI is available at `/api-docs` when the server is running. It is generated from JSDoc annotations in the route files using `swagger-jsdoc`.
+
+## Available resources
+
+| Resource | Base path | Description |
+|----------|-----------|-------------|
+| Users | `/users` | Manage user accounts |
+| Teams | `/teams` | Manage CS2 teams |
+| Matches | `/matches` | Create and manage matches |
+| Servers | `/servers` | Manage game servers |
+| Seasons | `/seasons` | Manage seasons/leagues |
+| Map stats | `/mapstats` | Per-map match statistics |
+| Player stats | `/playerstats` | Per-player match statistics |
+| Extra stats | `/playerstatsextra` | Additional player statistics |
+| Leaderboard | `/leaderboard` | Global leaderboard data |
+| Maps | `/maps` | Available map pool |
+| Vetoes | `/vetoes` | Map veto records |
+| Veto sides | `/vetosides` | Side selection records |
+| Game server events | `/v2` | Inbound events from CS2 game servers |
+| Demo uploads | `/v2/demo` | Demo file uploads |
+| Backups | `/v2/backup` | Match backup files |

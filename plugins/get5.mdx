@@ -1,0 +1,189 @@
+---
+title: "Get5 (legacy)"
+description: "Connect the original Get5 CS:GO plugin to G5API using the legacy match route format."
+---
+
+[Get5](https://github.com/splewis/get5) is the original CS:GO match plugin that G5API was built to replace [get5-web](https://github.com/phlexplexico/get5-web) for. G5API supports the legacy Get5 HTTP event format through a dedicated set of routes under `/match/:match_id/*`.
+
+<Warning>
+The legacy routes exist for backward compatibility with existing Get5 deployments. If you are setting up a new CS2 server, use [MatchZy](/plugins/matchzy) or [PugSharp](/plugins/pugsharp) instead — both use the modern `/v2` endpoint with richer event data.
+</Warning>
+
+## How the legacy format differs from v2
+
+Get5 does not send a single unified event payload. Instead, it calls separate HTTP endpoints for each action. Each route corresponds to a specific match lifecycle event.
+
+| Aspect | v2 (MatchZy / PugSharp) | Legacy (Get5) |
+|--------|------------------------|---------------|
+| Endpoint | `POST /v2` | `POST /match/:match_id/<action>` |
+| Event dispatch | Single endpoint, `event` field routes the call | Separate URL per action |
+| Authentication | `Authorization` header | `key` field in request body or `key` header |
+| Match ID | In payload or resolved from key | In URL path |
+
+## Legacy routes
+
+The following routes are available under the `/match` prefix:
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/:match_id/finish` | Finalize the match with winner and scores |
+| `POST` | `/:match_id/pause` | Record a match pause with team and pause type |
+| `POST` | `/:match_id/unpause` | Record a match unpause |
+| `POST` | `/:match_id/map/:map_number/start` | Begin a map, create map stats record |
+| `POST` | `/:match_id/map/:map_number/update` | Update live scores for a map |
+| `POST` | `/:match_id/map/:map_number/finish` | Finalize a map with winner |
+| `POST` | `/:match_id/map/:map_number/demo` | Record a demo file URL for a map |
+| `PUT`  | `/:match_id/map/:map_number/demo/upload` | Upload a demo file binary (if enabled) |
+| `POST` | `/:match_id/vetoUpdate` | Record a map pick or ban |
+| `POST` | `/:match_id/vetoSideUpdate` | Record a side selection from the veto |
+| `POST` | `/:match_id/map/:map_number/player/:steam_id/update` | Update a player's stats for a map |
+
+## Setup guide
+
+<Steps>
+  <Step title="Create a match in G5API">
+    Create a match via the G5API REST API. Note the match `id` and `api_key` from the response.
+
+    ```bash
+    curl -X POST https://your-g5api.example.com/matches \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer your-user-session-token" \
+      -d '{
+        "team1_id": 1,
+        "team2_id": 2,
+        "max_maps": 1,
+        "title": "Get5 Match"
+      }'
+    ```
+  </Step>
+
+  <Step title="Configure Get5 remote logging">
+    In your Get5 match configuration, set `remote_log_url` to your G5API instance and provide the `api_key`.
+
+    The legacy routes include the match ID in the URL path, so Get5 constructs endpoint URLs like:
+
+    ```
+    https://your-g5api.example.com/match/42/finish
+    https://your-g5api.example.com/match/42/map/0/start
+    ```
+
+    Set the following in your Get5 match config:
+
+    ```json
+    {
+      "matchid": "42",
+      "remote_log_url": "https://your-g5api.example.com/match",
+      "remote_log_header_key": "key",
+      "remote_log_header_value": "your-match-api-key"
+    }
+    ```
+
+    <Note>
+    The legacy routes accept the API key as either a `key` field in the JSON body or as a `key` HTTP header. Both are supported.
+    </Note>
+  </Step>
+
+  <Step title="Load the match config in Get5">
+    Use the `get5_loadmatch` or `get5_loadmatch_url` command to load your match configuration on the server:
+
+    ```
+    get5_loadmatch_url "https://your-g5api.example.com/matches/42/config"
+    ```
+  </Step>
+
+  <Step title="Verify the connection">
+    When the map starts, Get5 calls `/:match_id/map/:map_number/start`. Query the match to confirm:
+
+    ```bash
+    curl https://your-g5api.example.com/matches/42
+    ```
+
+    A non-null `start_time` confirms G5API received the map start event.
+  </Step>
+</Steps>
+
+## Authentication in legacy routes
+
+Legacy routes authenticate differently from the v2 endpoint. The `api_key` is passed in one of two ways:
+
+<Tabs>
+  <Tab title="Request body">
+    Include the key as a `key` field in the JSON body:
+
+    ```json
+    {
+      "key": "your-match-api-key",
+      "winner": "team1",
+      "team1score": 16,
+      "team2score": 10
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP header">
+    Pass the key as a `key` HTTP header:
+
+    ```bash
+    curl -X POST https://your-g5api.example.com/match/42/finish \
+      -H "key: your-match-api-key" \
+      -H "Content-Type: application/json" \
+      -d '{"winner": "team1", "team1score": 16, "team2score": 10}'
+    ```
+  </Tab>
+</Tabs>
+
+## Rate limits
+
+The legacy routes use stricter rate limits than the v2 endpoint:
+
+| Route group | Limit |
+|-------------|-------|
+| Most routes | 180 requests per hour per API key |
+| `map/:map_number/update` | 1000 requests per hour per API key |
+| `map/:map_number/player/:steam_id/update` | 100 requests per minute per API key |
+
+## Migrating to v2
+
+If you are moving from Get5 to MatchZy or PugSharp, the match data model in G5API is the same — only the plugin and communication format change.
+
+<Steps>
+  <Step title="Install MatchZy or PugSharp">
+    Follow the [MatchZy setup guide](/plugins/matchzy) or [PugSharp setup guide](/plugins/pugsharp) to install the plugin on your CS2 server.
+  </Step>
+  <Step title="Update your match creation workflow">
+    No changes are needed to how you create matches in G5API. The same `api_key` mechanism applies.
+  </Step>
+  <Step title="Update plugin config to use /v2">
+    Point your new plugin's remote log URL to `/v2` instead of `/match`. Update the authentication header from `key` to `Authorization`.
+
+    ```ini
+    # MatchZy example
+    matchzy_remote_log_url "https://your-g5api.example.com/v2"
+    matchzy_remote_log_header_key "Authorization"
+    matchzy_remote_log_header_value "your-match-api-key"
+    ```
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="G5API returns 'Not a correct API Key'">
+    The `key` value in the request body or header does not match the `api_key` stored for that match ID. Retrieve the correct key with `GET /matches/:id` and verify it matches what Get5 is sending.
+  </Accordion>
+  <Accordion title="Match already finalized response">
+    G5API returns a 200 response with `Match already finalized` if the match has already been concluded. This is expected behavior — Get5 sometimes fires finish events more than once. The response is safe to ignore.
+  </Accordion>
+  <Accordion title="Demo upload returns 403 Forbidden">
+    Demo uploads are disabled by default. Set `server.uploadDemos` to `true` in your G5API configuration to enable them. See the [configuration reference](/configuration/environment-variables) for details.
+  </Accordion>
+  <Accordion title="Player stats not updating">
+    Confirm the `steam_id` in the URL path matches the Steam64 ID format expected by G5API. Also verify the map stats record exists for the given `match_id` and `map_number` before calling the player update route — the map start endpoint must be called first.
+  </Accordion>
+</AccordionGroup>
+
+## Further reading
+
+- [Get5 GitHub repository](https://github.com/splewis/get5) — original plugin documentation
+- [MatchZy integration](/plugins/matchzy) — recommended replacement for CS2 deployments
+- [PugSharp integration](/plugins/pugsharp) — alternative CS2 Sharp-based plugin
+- [Authentication](/authentication/api-keys) — how match API keys work

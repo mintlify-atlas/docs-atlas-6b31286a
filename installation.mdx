@@ -1,0 +1,287 @@
+---
+title: "Installation"
+description: "Manually install G5API on a server with Node.js, MySQL or MariaDB, and optionally Redis. Use this guide when you want direct control over the runtime environment without Docker."
+---
+
+## Prerequisites
+
+Install the following before proceeding:
+
+| Requirement | Version | Notes |
+|---|---|---|
+| Node.js | ≥ 16.17.0 | Check with `node --version` |
+| Yarn | Any | Install with `npm install -g yarn` |
+| MySQL or MariaDB | 5.7+ / 10.3+ | Must be running and accessible |
+| Redis | 6+ | Optional but recommended for session persistence |
+
+<Note>
+Redis is optional. Set `"useRedis": false` in your config file to use in-memory sessions instead. In-memory sessions do not persist across server restarts.
+</Note>
+
+## Install G5API
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/PhlexPlexico/G5API.git
+    cd G5API
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    ```bash
+    yarn
+    ```
+  </Step>
+
+  <Step title="Copy the config template">
+    Choose the template that matches your environment.
+
+    <Tabs>
+      <Tab title="Development">
+        ```bash
+        cp config/development.json.template config/development.json
+        ```
+
+        The development template uses sensible defaults for local work:
+
+        ```json
+        {
+          "server": {
+            "port": 3301,
+            "hostname": "http://localhost",
+            "dbKey": "Database 16 Byte Key.",
+            "steamAPIKey": "API Key For Steam Calls.",
+            "sharedSecret": "a secure secret for session sigining.",
+            "clientHome": "http://localhost:8080",
+            "useRedis": true,
+            "apiURL": "http://localhost:8080/api/",
+            "uploadDemos": false,
+            "localLoginEnabled": true,
+            "redisUrl": "redis://:super_secure@localhost:6379",
+            "redisTTL": 86400
+          },
+          "development": {
+            "driver": "mysql",
+            "user": "get5_user",
+            "password": "",
+            "database": "get5dev",
+            "multipleStatements": true,
+            "host": "127.0.0.1",
+            "port": 3306,
+            "connectionLimit": 15
+          },
+          "admins": {
+            "steam_ids": "admins,go,here"
+          },
+          "super_admins": {
+            "steam_ids": "super_admins,go,here"
+          }
+        }
+        ```
+      </Tab>
+      <Tab title="Production">
+        ```bash
+        cp config/production.json.template config/production.json
+        ```
+
+        The production template uses environment variable placeholders that are substituted at runtime by `envsubst` (as used in the Dockerfile), or you can replace them with literal values directly:
+
+        ```json
+        {
+          "server": {
+            "port": "$PORT",
+            "hostname": "$HOSTNAME",
+            "dbKey": "$DBKEY",
+            "steamAPIKey": "$STEAMAPIKEY",
+            "sharedSecret": "$SHAREDSECRET",
+            "clientHome": "$CLIENTHOME",
+            "useRedis": "$USEREDIS",
+            "apiURL": "$APIURL",
+            "uploadDemos": "$UPLOADDEMOS",
+            "localLoginEnabled": "$LOCALLOGINS",
+            "redisUrl": "$REDISURL",
+            "redisTTL": "$REDISTTL"
+          },
+          "production": {
+            "driver": "mysql",
+            "user": "$SQLUSER",
+            "password": "$SQLPASSWORD",
+            "database": "$DATABASE",
+            "multipleStatements": true,
+            "host": "$SQLHOST",
+            "port": "$SQLPORT",
+            "connectionLimit": 15
+          },
+          "admins": {
+            "steam_ids": "$ADMINS"
+          },
+          "super_admins": {
+            "steam_ids": "$SUPERADMINS"
+          }
+        }
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Fill in the configuration values">
+    Edit your copied config file and replace all placeholder values. The key fields are:
+
+    | Field | Description |
+    |---|---|
+    | `port` | Port the server listens on (default: `3301`) |
+    | `hostname` | Public base URL of your server |
+    | `dbKey` | **16-byte** AES encryption key for sensitive DB fields |
+    | `steamAPIKey` | Steam Web API key for OAuth and player data |
+    | `sharedSecret` | Secret string for signing Express sessions |
+    | `clientHome` | URL of your frontend application |
+    | `apiURL` | Full API base URL (must end with `/api` or similar) |
+    | `useRedis` | `true` to enable Redis sessions, `false` for in-memory |
+    | `redisUrl` | Redis connection string, e.g. `redis://:password@host:6379` |
+    | `redisTTL` | Session TTL in seconds (default: `86400` = 24 hours) |
+    | `localLoginEnabled` | `true` to allow username/password login in addition to Steam |
+    | `uploadDemos` | `true` to allow demo file uploads from game servers |
+
+    For `admins.steam_ids` and `super_admins.steam_ids`, provide a comma-separated list of Steam64 IDs (e.g. `76561198000000001,76561198000000002`). Super admins bypass all ownership checks.
+
+    <Warning>
+    The `dbKey` must be exactly 16 bytes. Using an incorrect length will cause AES encryption errors at runtime.
+    </Warning>
+  </Step>
+
+  <Step title="Run database migrations">
+    Create the database and run all migrations to set up the schema.
+
+    <Tabs>
+      <Tab title="Development">
+        ```bash
+        yarn migrate-create-dev && yarn migrate-dev-upgrade
+        ```
+
+        This creates the `get5dev` database (dropping and recreating it if it already exists) and runs all up migrations.
+      </Tab>
+      <Tab title="Production">
+        ```bash
+        yarn migrate-create-prod && yarn migrate-prod-upgrade
+        ```
+
+        This creates the `get5` database if it does not exist and applies any missing migrations without dropping existing data.
+
+        <Note>
+        On Windows, create the database manually in MySQL/MariaDB first, then run `yarn migrate-prod-upgrade` to apply migrations.
+        </Note>
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Build and start the server">
+    Choose a start method depending on your workflow.
+
+    <Tabs>
+      <Tab title="Development (watch mode)">
+        ```bash
+        yarn start
+        ```
+
+        Runs `tsc-watch` which recompiles TypeScript on file changes and restarts the server via `nodemon`. The `NODE_ENV` defaults to `development` if not set.
+
+        ```bash
+        # To explicitly set the environment:
+        NODE_ENV=development yarn start
+        ```
+      </Tab>
+      <Tab title="Build then run">
+        ```bash
+        yarn tsstart
+        ```
+
+        Equivalent to running `yarn build` (compiles TypeScript to `./dist`) followed by `nodemon ./dist/bin/www.js`. Use this when you want a one-time build without the file watcher.
+      </Tab>
+      <Tab title="Production (PM2)">
+        ```bash
+        NODE_ENV=production yarn startprod
+        ```
+
+        Starts the compiled server under PM2 using the `prodrun.json` process file. PM2 keeps the process running and restarts it on crashes.
+
+        To stop the production server:
+
+        ```bash
+        yarn stopprod
+        ```
+      </Tab>
+    </Tabs>
+
+    The server starts on the port defined in your config file (default `3301`). On startup you should see:
+
+    ```
+    Listening on port 3301
+    ```
+
+    <Warning>
+    If no `NODE_ENV` is set, G5API prints a warning and defaults to `development`, loading `config/development.json`.
+    </Warning>
+  </Step>
+
+  <Step title="Verify the server is running">
+    ```bash
+    curl http://localhost:3301/isloggedin
+    ```
+
+    Expected response:
+
+    ```json
+    { "isLoggedIn": false }
+    ```
+
+    You can also open the Swagger UI in your browser at `http://localhost:3301/api-docs` to browse and test all available endpoints.
+  </Step>
+</Steps>
+
+## Available yarn scripts
+
+| Script | Description |
+|---|---|
+| `yarn build` | Compile TypeScript to `./dist` using `tsc` |
+| `yarn start` | Watch mode: recompile and restart on file changes |
+| `yarn tsstart` | Build once, then start with `nodemon` |
+| `yarn startprod` | Start under PM2 for production |
+| `yarn restartprod` | Restart the running PM2 process |
+| `yarn stopprod` | Stop and delete the PM2 process |
+| `yarn migrate-create-dev` | Create the `get5dev` development database |
+| `yarn migrate-dev-upgrade` | Run all pending development migrations |
+| `yarn migrate-dev-downgrade` | Roll back the last development migration |
+| `yarn migrate-create-prod` | Create the `get5` production database |
+| `yarn migrate-prod-upgrade` | Run all pending production migrations |
+| `yarn migrate-prod-downgrade` | Roll back the last production migration |
+| `yarn test` | Build and run the full Jest test suite |
+| `yarn doc` | Generate JSDoc and expose Swagger UI |
+
+## Development vs production differences
+
+| Aspect | Development | Production |
+|---|---|---|
+| Config file | `config/development.json` | `config/production.json` |
+| Database name | `get5dev` | `get5` |
+| Default `localLoginEnabled` | `true` | `false` (Steam OAuth only) |
+| Default `uploadDemos` | `false` | `true` |
+| Process manager | `nodemon` (auto-restart on changes) | PM2 (crash recovery, clustering) |
+| `NODE_ENV` value | `development` | `production` |
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration reference" icon="sliders" href="/configuration/overview">
+    Full reference for every config field and its accepted values
+  </Card>
+  <Card title="Database setup" icon="database" href="/configuration/database">
+    MySQL and MariaDB schema details and migration management
+  </Card>
+  <Card title="Redis configuration" icon="server" href="/configuration/redis">
+    Configure Redis for persistent sessions and caching
+  </Card>
+  <Card title="Steam OAuth" icon="key" href="/configuration/steam-oauth">
+    Set up Steam authentication for your users
+  </Card>
+</CardGroup>

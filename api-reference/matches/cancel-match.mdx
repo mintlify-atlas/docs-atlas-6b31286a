@@ -1,0 +1,147 @@
+---
+title: 'Cancel match'
+description: 'Cancel an in-progress match and optionally delete cancelled match records.'
+---
+
+## Cancel a match
+
+G5API provides two ways to cancel a match:
+
+- **`GET /matches/:match_id/cancel`** — Cancel a specific in-progress match (preferred).
+- **`PUT /matches`** with `cancelled: 1` — Cancel a match as part of a broader update.
+
+---
+
+## `GET /matches/:match_id/cancel`
+
+Cancels the specified match if it has not already finished. Sets `cancelled = 1`, zeroes both team scores, records an `end_time`, clears the `winner`, and sends the `get5_endmatch` RCON command to the game server if one is assigned.
+
+<Warning>
+This action is irreversible through the API. Once cancelled, a match cannot be restarted via this endpoint. Use `GET /matches/:match_id/restart` to restart a cancelled match.
+</Warning>
+
+### Authentication
+
+Requires an active session. You must own the match or be a super admin.
+
+### Path parameters
+
+<ParamField path="match_id" type="integer" required>
+  The ID of the match to cancel.
+</ParamField>
+
+### What happens on cancellation
+
+1. The match record is updated: `cancelled = 1`, `team1_score = 0`, `team2_score = 0`, `winner = null`, `end_time = now`.
+2. If a `map_stats` row exists for map number 0, it is updated with the same values. If no row exists, one is inserted.
+3. The game server's `in_use` flag is set to `0`.
+4. If a game server is assigned, the API sends the `get5_endmatch` RCON command. Failure to reach the server is logged but does not abort the cancellation.
+5. For PUG matches (`is_pug = true`), pug stats are updated with `winner = null`.
+
+### Response
+
+<ResponseField name="message" type="string">
+  `"Match has been cancelled successfully."`
+</ResponseField>
+
+**Status codes**
+
+| Code | Description |
+|------|-------------|
+| 200  | Match cancelled successfully. |
+| 401  | Match is already finished. |
+| 403  | User does not own the match and is not a super admin. |
+| 404  | Match not found. |
+| 500  | Server-side error (DB or RCON failure). |
+
+```bash cURL
+curl -X GET https://your-api-host/matches/42/cancel \
+  -H "Cookie: session=<your-session-cookie>"
+```
+
+**Example response**
+
+```json
+{
+  "message": "Match has been cancelled successfully."
+}
+```
+
+---
+
+## Delete a cancelled match
+
+### `DELETE /matches`
+
+Permanently deletes a match and all associated records (map stats, player stats, spectators) from the database. The match must already be cancelled, forfeited, or have an `end_time` set before it can be deleted.
+
+<Note>
+You can also delete all of your own cancelled matches at once by setting `all_cancelled: true`.
+</Note>
+
+### Request body
+
+The request body is a JSON array containing a single object.
+
+<ParamField body="match_id" type="integer">
+  ID of the match to delete. Required when `all_cancelled` is `false` or omitted.
+</ParamField>
+
+<ParamField body="all_cancelled" type="boolean" default="false">
+  When `true`, deletes all cancelled matches owned by the authenticated user. `match_id` is ignored.
+</ParamField>
+
+### What is deleted
+
+For a single match delete:
+- `player_stats` rows for the match
+- `map_stats` rows for the match
+- `match_spectator` rows for the match
+- The `match` row itself
+
+For bulk delete (`all_cancelled: true`), the same records are removed for every cancelled match the user owns.
+
+### Response
+
+<ResponseField name="message" type="string">
+  `"Match deleted successfully!"` for a single delete, or `"Matches deleted successfully!"` / `"No cancelled matches to delete."` for bulk.
+</ResponseField>
+
+**Status codes**
+
+| Code | Description |
+|------|-------------|
+| 200  | Deleted successfully (or no cancelled matches to delete). |
+| 403  | Match is not cancelled, forfeited, or finished — cannot delete. |
+| 404  | Match not found. |
+| 500  | Server error. |
+
+<Warning>
+This permanently removes all stats associated with the match. This cannot be undone.
+</Warning>
+
+<CodeGroup>
+
+```bash Delete single match
+curl -X DELETE https://your-api-host/matches \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '[{ "match_id": 42 }]'
+```
+
+```bash Delete all cancelled matches
+curl -X DELETE https://your-api-host/matches \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '[{ "all_cancelled": true }]'
+```
+
+</CodeGroup>
+
+**Example response**
+
+```json
+{
+  "message": "Match deleted successfully!"
+}
+```

@@ -1,0 +1,266 @@
+---
+title: 'Get users'
+description: 'Retrieve a list of all users or a single user by ID or Steam ID.'
+---
+
+## List all users
+
+```
+GET /users
+```
+
+Returns a list of all registered users. This endpoint is publicly accessible — no authentication is required. Only public profile fields are returned.
+
+### Response
+
+<ResponseField name="users" type="array">
+  Array of user objects.
+
+  <Expandable title="user properties">
+    <ResponseField name="id" type="integer">
+      System identifier of the user.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Display name, sourced from Steam or set manually.
+    </ResponseField>
+    <ResponseField name="steam_id" type="string">
+      Steam ID of the user.
+    </ResponseField>
+    <ResponseField name="small_image" type="string">
+      Akamai Steam CDN URL for the small profile avatar.
+    </ResponseField>
+    <ResponseField name="medium_image" type="string">
+      Akamai Steam CDN URL for the medium profile avatar.
+    </ResponseField>
+    <ResponseField name="large_image" type="string">
+      Akamai Steam CDN URL for the large profile avatar.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `500` | Internal server error. |
+
+### Example
+
+```bash
+curl http://localhost:3301/users
+```
+
+```json
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "PlayerOne",
+      "steam_id": "76561198012345678",
+      "small_image": "https://avatars.akamai.steamstatic.com/abc123_small.jpg",
+      "medium_image": "https://avatars.akamai.steamstatic.com/abc123_medium.jpg",
+      "large_image": "https://avatars.akamai.steamstatic.com/abc123_full.jpg"
+    }
+  ]
+}
+```
+
+---
+
+## Get a specific user
+
+```
+GET /users/:user_id
+```
+
+Returns a single user by their database ID or Steam ID. The fields returned depend on whether the requester is the user themselves or a super admin.
+
+- **Unauthenticated or other user**: returns public fields only (`id`, `name`, `steam_id`, `small_image`, `medium_image`, `large_image`, `admin`, `super_admin`).
+- **Own profile or super admin**: returns all fields including `api_key`, `challonge_api_key`, `username`, and `password` hash presence.
+
+<Note>
+The `api_key` field is returned in the format `<user_id>:<decrypted_key>` when the requester has access to it.
+</Note>
+
+### Path parameters
+
+<ParamField path="user_id" type="string" required>
+  The database ID or Steam ID of the user.
+</ParamField>
+
+### Response
+
+<ResponseField name="user" type="object">
+  The user object.
+
+  <Expandable title="properties">
+    <ResponseField name="id" type="integer">
+      System identifier.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Display name.
+    </ResponseField>
+    <ResponseField name="steam_id" type="string">
+      Steam ID.
+    </ResponseField>
+    <ResponseField name="admin" type="integer">
+      `1` if the user is an admin, `0` otherwise.
+    </ResponseField>
+    <ResponseField name="super_admin" type="integer">
+      `1` if the user is a super admin, `0` otherwise.
+    </ResponseField>
+    <ResponseField name="small_image" type="string">
+      Small avatar URL.
+    </ResponseField>
+    <ResponseField name="medium_image" type="string">
+      Medium avatar URL.
+    </ResponseField>
+    <ResponseField name="large_image" type="string">
+      Large avatar URL.
+    </ResponseField>
+    <ResponseField name="api_key" type="string">
+      The user's personal API key in `<id>:<key>` format. Only returned for own profile or super admins.
+    </ResponseField>
+    <ResponseField name="challonge_api_key" type="string">
+      Decrypted Challonge API key. Only returned for own profile or super admins.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `404` | User does not exist in the system. |
+| `500` | Internal server error. |
+
+### Examples
+
+<CodeGroup>
+
+```bash By database ID
+curl http://localhost:3301/users/1
+```
+
+```bash By Steam ID
+curl http://localhost:3301/users/76561198012345678
+```
+
+```bash Own profile (authenticated)
+curl http://localhost:3301/users/1 \
+  -H 'Cookie: G5API=<session_cookie>'
+```
+
+</CodeGroup>
+
+```json
+{
+  "user": {
+    "id": 1,
+    "name": "PlayerOne",
+    "steam_id": "76561198012345678",
+    "admin": 1,
+    "super_admin": 0,
+    "small_image": "https://avatars.akamai.steamstatic.com/abc123_small.jpg",
+    "medium_image": "https://avatars.akamai.steamstatic.com/abc123_medium.jpg",
+    "large_image": "https://avatars.akamai.steamstatic.com/abc123_full.jpg",
+    "api_key": "1:ABCDEF1234567890"
+  }
+}
+```
+
+---
+
+## Get a user's Steam profile URL
+
+```
+GET /users/:user_id/steam
+```
+
+Returns the Steam community profile URL for a user.
+
+### Path parameters
+
+<ParamField path="user_id" type="string" required>
+  The database ID or Steam ID of the user.
+</ParamField>
+
+### Response
+
+<ResponseField name="url" type="string">
+  Full Steam community profile URL, e.g. `https://steamcommunity.com/profiles/76561198012345678`.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3301/users/1/steam
+```
+
+```json
+{ "url": "https://steamcommunity.com/profiles/76561198012345678" }
+```
+
+---
+
+## Get a user's recent matches
+
+```
+GET /users/:user_id/recent
+```
+
+Returns the last 5 non-cancelled matches the user participated in, based on `player_stats` records.
+
+### Path parameters
+
+<ParamField path="user_id" type="string" required>
+  The database ID or Steam ID of the user.
+</ParamField>
+
+### Response
+
+<ResponseField name="matches" type="array">
+  Up to 5 recent match objects.
+
+  <Expandable title="match properties">
+    <ResponseField name="id" type="integer">
+      Match ID.
+    </ResponseField>
+    <ResponseField name="user_id" type="integer">
+      ID of the user who created the match.
+    </ResponseField>
+    <ResponseField name="team1_id" type="integer">
+      Team 1 database ID.
+    </ResponseField>
+    <ResponseField name="team2_id" type="integer">
+      Team 2 database ID.
+    </ResponseField>
+    <ResponseField name="team1_string" type="string">
+      Team 1 display name at time of match.
+    </ResponseField>
+    <ResponseField name="team2_string" type="string">
+      Team 2 display name at time of match.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3301/users/1/recent
+```
+
+```json
+{
+  "matches": [
+    {
+      "id": 101,
+      "user_id": 1,
+      "team1_id": 5,
+      "team2_id": 6,
+      "team1_string": "Alpha",
+      "team2_string": "Bravo"
+    }
+  ]
+}
+```

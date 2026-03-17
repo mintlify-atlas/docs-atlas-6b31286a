@@ -1,0 +1,142 @@
+---
+title: "Docker"
+description: "Deploy G5API as a single Docker container."
+---
+
+This guide covers building and running G5API as a standalone Docker container. You will need a MySQL or MariaDB database and a Redis instance accessible from the container — either running on the host or in their own containers.
+
+<Note>
+  The Docker Compose method is recommended for most deployments as it manages the database, Redis, and reverse proxy together. See [Docker Compose](/deployment/docker-compose) for that approach.
+</Note>
+
+## Prerequisites
+
+- Docker installed on your host
+- A running MySQL or MariaDB instance
+- A running Redis instance (optional but recommended)
+
+## Build the image
+
+Clone the repository and build the image from the `Dockerfile`.
+
+```bash
+git clone https://github.com/PhlexPlexico/G5API.git
+cd G5API
+docker build -t yourname/g5api:latest .
+```
+
+The build process:
+1. Starts from `node:18-alpine`
+2. Installs system dependencies (`gettext`, `python3`, `build-base`)
+3. Copies the source and runs `yarn` and `yarn build`
+4. At container start, renders `production.json` from environment variables, runs database migrations, then starts the app via PM2
+
+## Run the container
+
+Once the image is built, start the container with all required environment variables:
+
+```bash
+docker container run --name g5api \
+  -p 3301:3301 \
+  -v redisVol:/RedisFiles \
+  -e PORT="3301" \
+  -e HOSTNAME="" \
+  -e DBKEY="" \
+  -e STEAMAPIKEY="" \
+  -e SHAREDSECRET="" \
+  -e CLIENTHOME="" \
+  -e APIURL="" \
+  -e SQLUSER="" \
+  -e SQLPASSWORD="" \
+  -e DATABASE="" \
+  -e SQLHOST="" \
+  -e SQLPORT="" \
+  -e ADMINS="" \
+  -e SUPERADMINS="" \
+  -e REDISURL="" \
+  -e REDISTTL="" \
+  -e USEREDIS="true" \
+  -e UPLOADDEMOS="" \
+  -e LOCALLOGINS="" \
+  yourname/g5api:latest
+```
+
+<Warning>
+  The container runs `migrate-create-prod` and `migrate-prod-upgrade` on every startup. This is safe for upgrades but requires that the database user has `CREATE DATABASE` privileges on first run.
+</Warning>
+
+## Environment variables
+
+All environment variables map directly to fields in `config/production.json.template`.
+
+### Server settings
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `PORT` | Yes | Port the API listens on. Must match the `-p` flag. Default: `3301`. |
+| `HOSTNAME` | Yes | Full public URL of this API server (e.g. `https://api.example.com`). |
+| `DBKEY` | Yes | AES encryption key for sensitive database values. Use a long random string. |
+| `STEAMAPIKEY` | Yes | Steam Web API key from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). |
+| `SHAREDSECRET` | Yes | Secret shared with the CS2 plugin for authenticating match callbacks. |
+| `CLIENTHOME` | Yes | Base URL of the front-end application (e.g. `https://example.com`). |
+| `APIURL` | Yes | Full URL to the API, including any path prefix (e.g. `https://example.com/api`). |
+| `USEREDIS` | Yes | Set to `true` to enable Redis-backed sessions. |
+| `REDISURL` | Yes (if USEREDIS) | Redis connection URL (e.g. `redis://:password@host:6379`). |
+| `REDISTTL` | No | Session TTL in seconds. Defaults to `86400` (24 hours). |
+| `UPLOADDEMOS` | No | Set to `true` to allow demo file uploads from servers. |
+| `LOCALLOGINS` | No | Set to `true` to enable username/password logins in addition to Steam OAuth. |
+
+### Database settings
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `SQLHOST` | Yes | Hostname or IP of the MySQL/MariaDB server. |
+| `SQLPORT` | Yes | Port of the database server. Default: `3306`. |
+| `SQLUSER` | Yes | Database username. |
+| `SQLPASSWORD` | Yes | Database password. |
+| `DATABASE` | Yes | Database name (e.g. `get5`). |
+
+### Access control
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `ADMINS` | No | Comma-separated list of Steam64 IDs to grant admin access on startup. |
+| `SUPERADMINS` | No | Comma-separated list of Steam64 IDs to grant super-admin access on startup. |
+
+## Port and volume
+
+| Resource | Details |
+| --- | --- |
+| Port `3301` | The API HTTP port. Map with `-p 3301:3301` or use a reverse proxy. |
+| Volume `redisVol:/RedisFiles` | Persists Redis data files across container restarts. |
+
+## Checking logs
+
+To inspect the container output and diagnose startup failures:
+
+```bash
+docker container logs g5api
+```
+
+To follow the log stream in real time:
+
+```bash
+docker container logs -f g5api
+```
+
+<Tip>
+  Most startup failures are caused by an unreachable database host or missing required environment variables. Check the logs immediately after the container exits to see the exact error.
+</Tip>
+
+## Using a prebuilt image
+
+Instead of building locally, you can pull the published image from the GitHub Container Registry:
+
+```bash
+docker container run --name g5api \
+  -p 3301:3301 \
+  -v redisVol:/RedisFiles \
+  -e PORT="3301" \
+  # ... (remaining -e flags as above)
+  ghcr.io/phlexplexico/g5api:latest
+```

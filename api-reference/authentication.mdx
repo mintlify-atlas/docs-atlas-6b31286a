@@ -1,0 +1,125 @@
+---
+title: 'Authentication'
+description: 'How to authenticate with G5API using session cookies, Steam OAuth, local login, or Bearer tokens.'
+---
+
+G5API supports two authentication mechanisms. Which one to use depends on the type of client.
+
+## Session-based authentication
+
+Browser-based clients authenticate via a session cookie named `G5API`. The session is established through one of two login flows.
+
+### Steam OAuth
+
+Redirect users to the Steam login endpoint. After Steam authenticates the user, they are redirected back to the configured `clientHome`.
+
+```
+GET /auth/steam
+```
+
+Steam returns to:
+
+```
+GET /auth/steam/return
+```
+
+To log out and destroy the session:
+
+```
+GET /logout
+```
+
+### Local login
+
+If local authentication is enabled, users can log in with a username and password.
+
+```bash
+curl -X POST http://localhost:3301/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username": "admin", "password": "yourpassword"}'
+```
+
+A successful login returns:
+
+```json
+{ "message": "Success!" }
+```
+
+New local accounts are created via:
+
+```
+POST /register
+```
+
+### Checking authentication status
+
+Use the `/isloggedin` endpoint to check whether the current session is authenticated.
+
+```bash
+curl http://localhost:3301/isloggedin \
+  -H 'Cookie: G5API=<session_cookie>'
+```
+
+**Authenticated response** — returns the current user object:
+
+```json
+{
+  "id": 1,
+  "steam_id": "76561198012345678",
+  "name": "PlayerName",
+  "admin": 1,
+  "super_admin": 0
+}
+```
+
+**Unauthenticated response:**
+
+```json
+false
+```
+
+## Bearer token authentication
+
+Game servers use Bearer token authentication to send match events to the v2 endpoints. The token is the match's `api_key`.
+
+```bash
+curl -X POST http://localhost:3301/v2 \
+  -H 'Authorization: Bearer <match_api_key>' \
+  -H 'Content-Type: application/json' \
+  -d '{ ... }'
+```
+
+A user's personal API key (for authenticating as a specific user) is available via the `GET /users/:user_id` endpoint when requesting your own profile. It is formatted as `<user_id>:<api_key>`.
+
+<Note>
+Bearer token auth is intended for game server integrations. Standard REST endpoints use session-based auth.
+</Note>
+
+## Authorization levels
+
+Endpoints enforce one of three access levels:
+
+| Level | Description |
+|-------|-------------|
+| Public | No authentication required |
+| Authenticated | Any logged-in user (`ensureAuthenticated` middleware) |
+| Admin | Requires `admin = 1` or `super_admin = 1` |
+| Super admin | Requires `super_admin = 1` |
+
+## Common error responses
+
+**401 — not authenticated**
+
+Returned when a protected endpoint is accessed without a valid session or token.
+
+```json
+{ "message": "Unauthorized" }
+```
+
+**403 — not authorized**
+
+Returned when the authenticated user lacks the required permission level.
+
+```json
+{ "message": "You are not authorized to do this." }
+```

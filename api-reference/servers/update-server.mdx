@@ -1,0 +1,107 @@
+---
+title: "Update Server"
+description: "Update an existing game server in G5API."
+---
+
+<Note>
+  Requires authentication. You must own the server or be a super admin.
+</Note>
+
+**`PUT /servers/`**
+
+Updates an existing game server record. Only fields that are provided are modified — null fields are stripped from the update. After the update, G5API attempts an RCON connectivity check using the new (or existing) credentials; the record is saved regardless of the result.
+
+## Request Body
+
+The request body must be a JSON **array** with a single object.
+
+<ParamField body="[0].server_id" type="integer" required>
+  The ID of the server to update.
+</ParamField>
+
+<ParamField body="[0].ip_string" type="string">
+  Updated IP address or hostname.
+</ParamField>
+
+<ParamField body="[0].port" type="integer">
+  Updated game server port.
+</ParamField>
+
+<ParamField body="[0].rcon_password" type="string">
+  Updated RCON password. Stored encrypted.
+</ParamField>
+
+<ParamField body="[0].display_name" type="string">
+  Updated human-readable server name.
+</ParamField>
+
+<ParamField body="[0].public_server" type="integer">
+  `1` to make the server public, `0` to restrict to owner.
+</ParamField>
+
+<ParamField body="[0].flag" type="string">
+  Updated two-letter country code.
+</ParamField>
+
+<ParamField body="[0].gotv_port" type="integer">
+  Updated GOTV port.
+</ParamField>
+
+<ParamField body="[0].user_id" type="integer">
+  Transfer server ownership to a different user. Super admin only in practice.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  - `"Game server updated successfully!"` — update applied and server is reachable.
+  - `"Game Server did not respond in time. However, we have still updated the server successfully."` — update applied but RCON check timed out.
+</ResponseField>
+
+## Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `403`  | Authenticated user does not own the server and is not a super admin. |
+| `404`  | Server with the given ID does not exist. |
+| `412`  | No update data was provided. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash curl
+curl -X PUT https://your-g5api-host/servers/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[
+    {
+      "server_id": 1,
+      "display_name": "EU Server 1 (Updated)",
+      "public_server": 0
+    }
+  ]'
+```
+
+```json 200 OK (server reachable)
+{
+  "message": "Game server updated successfully!"
+}
+```
+
+```json 200 OK (server unreachable)
+{
+  "message": "Game Server did not respond in time. However, we have still updated the server successfully."
+}
+```
+
+```json 403 Forbidden
+{
+  "message": "User is not authorized to perform action."
+}
+```
+
+```json 404 Not Found
+{
+  "message": "Server does not exist."
+}
+```
+</CodeGroup>

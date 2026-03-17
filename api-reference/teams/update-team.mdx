@@ -1,0 +1,118 @@
+---
+title: "Update Team"
+description: "Update an existing team in G5API."
+---
+
+<Note>
+  Requires authentication. You must own the team or be a super admin.
+</Note>
+
+**`PUT /teams/`**
+
+Updates an existing team. Only fields that are provided are modified (null values are stripped from the update statement). If a player in `auth_name` does not already exist in the roster, they are inserted.
+
+## Request Body
+
+The request body must be a JSON **array** with a single object.
+
+<ParamField body="[0].id" type="integer" required>
+  The ID of the team to update.
+</ParamField>
+
+<ParamField body="[0].user_id" type="integer">
+  Owner user ID. Can be changed by a super admin to transfer team ownership.
+</ParamField>
+
+<ParamField body="[0].name" type="string">
+  Updated team name.
+</ParamField>
+
+<ParamField body="[0].flag" type="string">
+  Updated two-letter country code for the in-game flag.
+</ParamField>
+
+<ParamField body="[0].logo_file" type="string">
+  Updated base64-encoded image data URI (PNG or SVG). If the team already has a logo file, it is overwritten in place. Supported formats:
+  - `data:image/png;base64,...`
+  - `data:image/svg+xml;base64,...`
+</ParamField>
+
+<ParamField body="[0].tag" type="string">
+  Updated short tag / abbreviation.
+</ParamField>
+
+<ParamField body="[0].public_team" type="integer">
+  `1` to make the team public, `0` to make it private.
+</ParamField>
+
+<ParamField body="[0].auth_name" type="object">
+  Map of Steam ID → player metadata. Existing players are updated; new Steam IDs are inserted.
+  <Expandable title="Player metadata object">
+    <ParamField body="name" type="string">
+      Updated player display name.
+    </ParamField>
+    <ParamField body="captain" type="integer">
+      `1` if this player is the team captain.
+    </ParamField>
+    <ParamField body="coach" type="integer">
+      `1` if this player is the team coach.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  `"Team successfully updated"`
+</ResponseField>
+
+## Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `403`  | Authenticated user does not own the team and is not a super admin. |
+| `404`  | Team with the given ID does not exist. |
+| `412`  | No update data was provided. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash curl
+curl -X PUT https://your-g5api-host/teams/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[
+    {
+      "id": 7,
+      "name": "Natus Vincere",
+      "tag": "NaVi",
+      "flag": "UA",
+      "public_team": 1,
+      "auth_name": {
+        "76561198012345678": {
+          "name": "s1mple",
+          "captain": 1,
+          "coach": 0
+        }
+      }
+    }
+  ]'
+```
+
+```json 200 OK
+{
+  "message": "Team successfully updated"
+}
+```
+
+```json 403 Forbidden
+{
+  "message": "User is not authorized to perform action."
+}
+```
+
+```json 404 Not Found
+{
+  "message": "Team does not exist."
+}
+```
+</CodeGroup>

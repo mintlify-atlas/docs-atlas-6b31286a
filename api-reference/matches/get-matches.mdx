@@ -1,0 +1,319 @@
+---
+title: 'Get matches'
+description: 'Retrieve all matches or a specific match by ID.'
+---
+
+## List all matches
+
+<Note>
+Cancelled matches are excluded from the default listing. Only non-cancelled matches are returned.
+</Note>
+
+### `GET /matches`
+
+Returns all non-cancelled matches in the system. By default, results are ordered by ID descending (most recent first).
+
+#### Query parameters
+
+<ParamField query="asc" type="boolean" default="false">
+  When `true`, reverses the result order to ascending (oldest first).
+</ParamField>
+
+#### Response
+
+<ResponseField name="matches" type="object[]">
+  Array of match objects.
+  <Expandable title="match properties">
+    <ResponseField name="id" type="integer">
+      The match's unique database ID.
+    </ResponseField>
+    <ResponseField name="user_id" type="integer">
+      ID of the user who created the match.
+    </ResponseField>
+    <ResponseField name="server_id" type="integer">
+      ID of the game server assigned to the match. `null` if no server assigned.
+    </ResponseField>
+    <ResponseField name="team1_id" type="integer">
+      ID of team one.
+    </ResponseField>
+    <ResponseField name="team2_id" type="integer">
+      ID of team two.
+    </ResponseField>
+    <ResponseField name="winner" type="integer">
+      ID of the winning team. `null` if the match is not finished.
+    </ResponseField>
+    <ResponseField name="team1_score" type="integer">
+      Number of maps won by team one in the series.
+    </ResponseField>
+    <ResponseField name="team2_score" type="integer">
+      Number of maps won by team two in the series.
+    </ResponseField>
+    <ResponseField name="team1_series_score" type="integer">
+      Team one's cumulative round score across maps.
+    </ResponseField>
+    <ResponseField name="team2_series_score" type="integer">
+      Team two's cumulative round score across maps.
+    </ResponseField>
+    <ResponseField name="team1_string" type="string">
+      Team one's display name at the time the match was created.
+    </ResponseField>
+    <ResponseField name="team2_string" type="string">
+      Team two's display name at the time the match was created.
+    </ResponseField>
+    <ResponseField name="cancelled" type="boolean">
+      Whether the match was cancelled.
+    </ResponseField>
+    <ResponseField name="forfeit" type="boolean">
+      Whether the match was forfeited.
+    </ResponseField>
+    <ResponseField name="start_time" type="string">
+      ISO 8601 datetime when the match started.
+    </ResponseField>
+    <ResponseField name="end_time" type="string">
+      ISO 8601 datetime when the match ended. `null` if still in progress.
+    </ResponseField>
+    <ResponseField name="max_maps" type="integer">
+      Total number of maps in the series (e.g., 1, 2, or 3 for a best-of).
+    </ResponseField>
+    <ResponseField name="title" type="string">
+      Match title. Defaults to `Map {MAPNUMBER} of {MAXMAPS}`.
+    </ResponseField>
+    <ResponseField name="skip_veto" type="boolean">
+      Whether the map veto is skipped.
+    </ResponseField>
+    <ResponseField name="private_match" type="boolean">
+      When `true`, visibility is restricted to team members and map stat participants.
+    </ResponseField>
+    <ResponseField name="enforce_teams" type="boolean">
+      Whether the game server enforces team rosters on match start.
+    </ResponseField>
+    <ResponseField name="min_player_ready" type="integer">
+      Minimum number of players per team required to ready up.
+    </ResponseField>
+    <ResponseField name="season_id" type="integer">
+      ID of the associated season. `null` if not part of a season.
+    </ResponseField>
+    <ResponseField name="is_pug" type="boolean">
+      Whether the match is a PUG (pick-up game). Teams are not required and stats are tracked separately.
+    </ResponseField>
+    <ResponseField name="owner" type="string">
+      Username of the match creator.
+    </ResponseField>
+    <ResponseField name="team1_mapscore" type="integer">
+      Team one's score on the current map (from `map_stats`).
+    </ResponseField>
+    <ResponseField name="team2_mapscore" type="integer">
+      Team two's score on the current map (from `map_stats`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+**Status codes**
+
+| Code | Description |
+|------|-------------|
+| 200  | Success. Returns the `matches` array. |
+| 404  | No matches found. |
+| 500  | Server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl -X GET https://your-api-host/matches
+```
+
+```bash cURL (ascending order)
+curl -X GET "https://your-api-host/matches?asc=true"
+```
+
+</CodeGroup>
+
+**Example response**
+
+```json
+{
+  "matches": [
+    {
+      "id": 42,
+      "user_id": 1,
+      "server_id": 3,
+      "team1_id": 10,
+      "team2_id": 11,
+      "winner": null,
+      "team1_score": 0,
+      "team2_score": 0,
+      "team1_series_score": 0,
+      "team2_series_score": 0,
+      "team1_string": "Natus Vincere",
+      "team2_string": "Astralis",
+      "cancelled": 0,
+      "forfeit": 0,
+      "start_time": "2024-06-01T14:00:00.000Z",
+      "end_time": null,
+      "max_maps": 3,
+      "title": "Map {MAPNUMBER} of {MAXMAPS}",
+      "skip_veto": 0,
+      "private_match": 0,
+      "enforce_teams": 1,
+      "min_player_ready": 5,
+      "season_id": null,
+      "is_pug": 0,
+      "owner": "admin",
+      "team1_mapscore": null,
+      "team2_mapscore": null
+    }
+  ]
+}
+```
+
+---
+
+## Get a single match
+
+### `GET /matches/:match_id`
+
+Returns full details for a specific match.
+
+<Note>
+Match owners and super admins receive the full match record including `api_key`, `veto_mappool`, and other internal fields. Other authenticated or anonymous users receive a filtered set of fields.
+</Note>
+
+#### Path parameters
+
+<ParamField path="match_id" type="integer" required>
+  The unique ID of the match.
+</ParamField>
+
+#### Response
+
+<ResponseField name="match" type="object">
+  The match object. Owners and super admins receive all fields; other users receive the public subset.
+  <Expandable title="match properties">
+    <ResponseField name="id" type="integer">
+      The match's unique database ID.
+    </ResponseField>
+    <ResponseField name="user_id" type="integer">
+      ID of the match creator.
+    </ResponseField>
+    <ResponseField name="server_id" type="integer">
+      ID of the assigned game server.
+    </ResponseField>
+    <ResponseField name="team1_id" type="integer">
+      ID of team one.
+    </ResponseField>
+    <ResponseField name="team2_id" type="integer">
+      ID of team two.
+    </ResponseField>
+    <ResponseField name="winner" type="integer">
+      ID of the winning team. `null` if not yet finished.
+    </ResponseField>
+    <ResponseField name="team1_score" type="integer">
+      Maps won by team one.
+    </ResponseField>
+    <ResponseField name="team2_score" type="integer">
+      Maps won by team two.
+    </ResponseField>
+    <ResponseField name="team1_string" type="string">
+      Team one's name snapshot.
+    </ResponseField>
+    <ResponseField name="team2_string" type="string">
+      Team two's name snapshot.
+    </ResponseField>
+    <ResponseField name="cancelled" type="boolean">
+      Whether the match was cancelled.
+    </ResponseField>
+    <ResponseField name="forfeit" type="boolean">
+      Whether the match was forfeited.
+    </ResponseField>
+    <ResponseField name="start_time" type="string">
+      ISO 8601 match start time.
+    </ResponseField>
+    <ResponseField name="end_time" type="string">
+      ISO 8601 match end time. `null` while in progress.
+    </ResponseField>
+    <ResponseField name="max_maps" type="integer">
+      Number of maps in the series.
+    </ResponseField>
+    <ResponseField name="title" type="string">
+      Match title.
+    </ResponseField>
+    <ResponseField name="skip_veto" type="boolean">
+      Whether the veto phase is skipped.
+    </ResponseField>
+    <ResponseField name="veto_first" type="string">
+      Which team vetos first: `team1` or `team2`.
+    </ResponseField>
+    <ResponseField name="side_type" type="string">
+      Side selection mode: `standard`, `always_knife`, or `never_knife`.
+    </ResponseField>
+    <ResponseField name="map_sides" type="string">
+      Comma-separated list of starting sides per map, e.g. `team1_ct,team2_ct`. Only relevant when `skip_veto` is `true`.
+    </ResponseField>
+    <ResponseField name="private_match" type="boolean">
+      Whether the match is private.
+    </ResponseField>
+    <ResponseField name="enforce_teams" type="boolean">
+      Whether teams are enforced on the server.
+    </ResponseField>
+    <ResponseField name="min_player_ready" type="integer">
+      Players per team required to ready up.
+    </ResponseField>
+    <ResponseField name="season_id" type="integer">
+      Associated season ID.
+    </ResponseField>
+    <ResponseField name="is_pug" type="boolean">
+      Whether this is a PUG match.
+    </ResponseField>
+    <ResponseField name="api_key" type="string">
+      Auto-generated API key used by the get5 plugin. Only visible to match owner and super admins.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+**Status codes**
+
+| Code | Description |
+|------|-------------|
+| 200  | Success. Returns the `match` object. |
+| 404  | No match found with the given ID. |
+| 500  | Server error. |
+
+```bash cURL
+curl -X GET https://your-api-host/matches/42
+```
+
+**Example response**
+
+```json
+{
+  "match": {
+    "id": 42,
+    "user_id": 1,
+    "server_id": 3,
+    "team1_id": 10,
+    "team2_id": 11,
+    "winner": null,
+    "team1_score": 0,
+    "team2_score": 0,
+    "team1_series_score": 0,
+    "team2_series_score": 0,
+    "team1_string": "Natus Vincere",
+    "team2_string": "Astralis",
+    "cancelled": 0,
+    "forfeit": 0,
+    "start_time": "2024-06-01T14:00:00.000Z",
+    "end_time": null,
+    "max_maps": 3,
+    "title": "Map {MAPNUMBER} of {MAXMAPS}",
+    "skip_veto": 0,
+    "veto_first": "team1",
+    "side_type": "standard",
+    "map_sides": null,
+    "private_match": 0,
+    "enforce_teams": 1,
+    "min_player_ready": 5,
+    "season_id": null,
+    "is_pug": 0
+  }
+}
+```

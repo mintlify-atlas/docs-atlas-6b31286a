@@ -1,0 +1,162 @@
+---
+title: "Redis"
+description: "Configure Redis as the session store for G5API, including connection URL, TTL, and when to use in-memory sessions instead."
+---
+
+G5API uses [Express Session](https://github.com/expressjs/session) for user session management. By default it can store sessions in Redis using the [`connect-redis`](https://github.com/tj/connect-redis) adapter. Redis is the recommended session store for any deployment that runs more than one process or container.
+
+## Configuration keys
+
+All Redis settings live under the `server` key in your config file:
+
+```json production.json
+{
+  "server": {
+    "useRedis": true,
+    "redisUrl": "redis://:your_password@localhost:6379",
+    "redisTTL": 86400
+  }
+}
+```
+
+### useRedis
+
+<ParamField path="server.useRedis" type="boolean" default="false">
+  Controls whether sessions are stored in Redis or in the Node.js process memory.
+
+  When `true`, the application connects to `redisUrl` on startup and creates a `RedisStore` instance. The Redis client is gracefully disconnected when the process exits.
+
+  When `false`, sessions are held in memory. In-memory sessions are lost whenever the process restarts and are not shared across multiple instances.
+
+  **Production recommendation:** always set to `true`.
+</ParamField>
+
+### redisUrl
+
+<ParamField path="server.redisUrl" type="string">
+  Redis connection URL. Required when `useRedis` is `true`.
+
+  The URL format follows the [IANA Redis URI scheme](https://www.iana.org/assignments/uri-schemes/prov/redis):
+
+  ```
+  redis://[:password@]host[:port][/db-number]
+  ```
+
+  | Example URL | Description |
+  |---|---|
+  | `redis://localhost:6379` | Local Redis, no password |
+  | `redis://:mypassword@localhost:6379` | Local Redis with password |
+  | `redis://:mypassword@redis:6379` | Docker service named `redis` |
+
+  <Warning>
+  Always set a Redis password in production. An unauthenticated Redis instance reachable on a network interface is a significant security risk.
+  </Warning>
+</ParamField>
+
+### redisTTL
+
+<ParamField path="server.redisTTL" type="number" default="86400">
+  Session time-to-live in **seconds**. After this period of inactivity the session record is removed from Redis and the user is logged out.
+
+  Common values:
+
+  | Value | Duration |
+  |---|---|
+  | `3600` | 1 hour |
+  | `86400` | 24 hours |
+  | `604800` | 7 days |
+
+  The Express session cookie is also set to expire after 86400000 milliseconds (24 hours) regardless of this value. Set `redisTTL` to at least match your desired session lifetime.
+</ParamField>
+
+## Redis vs in-memory sessions
+
+<Tabs>
+  <Tab title="Redis (recommended)">
+    **Use Redis when:**
+    - Running in Docker or any deployment where the process may restart
+    - Running multiple G5API instances behind a load balancer
+    - You need sessions to survive application restarts
+    - You want centralized session management and the ability to invalidate sessions
+
+    ```json
+    {
+      "server": {
+        "useRedis": true,
+        "redisUrl": "redis://:strong_password@redis:6379",
+        "redisTTL": 86400
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="In-memory">
+    **Use in-memory sessions only when:**
+    - Running locally for development and a Redis instance is inconvenient to set up
+    - Running automated tests (the test template defaults to `useRedis: false`)
+
+    ```json
+    {
+      "server": {
+        "useRedis": false,
+        "redisUrl": "",
+        "redisTTL": 86400
+      }
+    }
+    ```
+
+    <Warning>
+    In-memory sessions are not suitable for production. All sessions are lost on every restart, and they cannot be shared across multiple processes.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Application behaviour
+
+The relevant startup code in `app.ts` shows how the session store is selected at boot time:
+
+```typescript app.ts
+if (config.get("server.useRedis")) {
+  const redisClient = createClient({
+    url: config.get("server.redisUrl"),
+  });
+  await redisClient.connect();
+  sessionType = session({
+    secret: config.get("server.sharedSecret"),
+    name: "G5API",
+    resave: false,
+    saveUninitialized: true,
+    store: new RedisStore({ client: redisClient }),
+    cookie: { maxAge: 86400000 },
+  });
+} else {
+  sessionType = session({
+    secret: config.get("server.sharedSecret"),
+    name: "G5API",
+    resave: false,
+    saveUninitialized: true,
+    cookie: { maxAge: 86400000 },
+  });
+}
+```
+
+If the Redis connection fails at startup (e.g., wrong URL or Redis not running), the application will throw an error and exit. Check `docker container logs g5api` for Redis connection errors.
+
+## Running Redis with Docker
+
+If you do not have Redis installed locally, you can run it as a Docker container:
+
+```bash
+docker run -d \
+  --name redis \
+  --network get5 \
+  -e REDIS_PASSWORD=your_password \
+  redis:7-alpine \
+  redis-server --requirepass your_password
+```
+
+Then set `REDISURL` to `redis://:your_password@redis:6379` in your G5API container, using the container name `redis` as the hostname.
+
+<Tip>
+The provided `docker-compose.yml` includes a Redis service already configured for use with G5API. Using Docker Compose is the easiest way to get both services running together.
+</Tip>

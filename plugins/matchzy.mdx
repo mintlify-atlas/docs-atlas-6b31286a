@@ -1,0 +1,185 @@
+---
+title: "MatchZy"
+description: "Configure MatchZy to send match events to G5API using the v2 event endpoint."
+---
+
+[MatchZy](https://shobhit-pathak.github.io/MatchZy/) is a CS2 match plugin with native support for remote logging to G5API. It fires game events as JSON HTTP requests to your configured endpoint after every significant match action.
+
+<Note>
+MatchZy uses the v2 event endpoint (`POST /v2`). All events are sent to a single URL with an `Authorization` header containing the match API key.
+</Note>
+
+## Prerequisites
+
+- A running G5API instance accessible from your CS2 game server
+- MatchZy installed on your CS2 server
+- A match created in G5API with a valid `api_key`
+
+## Setup guide
+
+<Steps>
+  <Step title="Create a match in G5API">
+    Use the G5API REST API to create a match. The response includes an `api_key` and match configuration.
+
+    ```bash
+    curl -X POST https://your-g5api.example.com/matches \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer your-user-session-token" \
+      -d '{
+        "team1_id": 1,
+        "team2_id": 2,
+        "max_maps": 3,
+        "title": "Example Match"
+      }'
+    ```
+
+    Note the `api_key` value from the response — you will use it in the next step.
+  </Step>
+
+  <Step title="Configure MatchZy remote logging">
+    Set the following ConVars on your CS2 server, or add them to your server's `cfg/MatchZy/config.cfg`:
+
+    ```ini
+    matchzy_remote_log_url "https://your-g5api.example.com/v2"
+    matchzy_remote_log_header_key "Authorization"
+    matchzy_remote_log_header_value "your-match-api-key"
+    ```
+
+    Replace `your-match-api-key` with the `api_key` from the match you created.
+
+    <Warning>
+    The URL must point to `/v2` on your G5API instance — not the root or any other path. Do not include a trailing slash.
+    </Warning>
+  </Step>
+
+  <Step title="Load the match config into MatchZy">
+    Use the `matchzy_loadmatch_url` command to load the match configuration from G5API:
+
+    ```
+    matchzy_loadmatch_url "https://your-g5api.example.com/matches/42/config"
+    ```
+
+    Alternatively, load a local JSON config file that you generated from the G5API match response.
+  </Step>
+
+  <Step title="Verify the connection">
+    Start the match warmup. G5API should receive the first events (such as `map_picked` during veto or `going_live` when the map starts). Check your G5API logs or query the match endpoint to confirm events are being recorded.
+
+    ```bash
+    curl https://your-g5api.example.com/matches/42
+    ```
+
+    If the match status updates correctly, MatchZy is connected.
+  </Step>
+</Steps>
+
+## ConVar reference
+
+| ConVar | Description |
+|--------|-------------|
+| `matchzy_remote_log_url` | Full URL to your G5API v2 endpoint, e.g. `https://host/v2` |
+| `matchzy_remote_log_header_key` | Header name for authentication — set to `Authorization` |
+| `matchzy_remote_log_header_value` | The match `api_key` from G5API |
+
+<Tip>
+You can set these ConVars dynamically after loading a match config. This is useful if you manage multiple matches on the same server sequentially — update the header value to the new match's `api_key` each time.
+</Tip>
+
+## Events sent by MatchZy
+
+MatchZy fires the following events that G5API handles via the `/v2` endpoint:
+
+### Series flow
+
+| Event | Payload fields |
+|-------|----------------|
+| `map_picked` | `matchid`, `team`, `map_name`, `map_number` |
+| `map_vetoed` | `matchid`, `team`, `map_name` |
+| `side_picked` | `matchid`, `team`, `map_name`, `side`, `map_number` |
+| `backup_loaded` | `matchid`, `map_number`, `round_number`, `filename` |
+| `map_result` | `matchid`, `map_number`, `team1`, `team2`, `winner` |
+| `series_end` | `matchid`, `team1_series_score`, `team2_series_score`, `winner`, `time_until_restore` |
+
+### Map flow
+
+| Event | Payload fields |
+|-------|----------------|
+| `going_live` | `matchid`, `map_number` |
+| `round_start` | `matchid`, `map_number`, `round_number` |
+| `round_end` | `matchid`, `map_number`, `round_number`, `round_time`, `reason`, `winner`, `team1`, `team2` |
+| `player_death` | `matchid`, `map_number`, `round_number`, `round_time`, `player`, `weapon`, `headshot`, `attacker`, `assist`, and more |
+| `bomb_planted` | `matchid`, `map_number`, `round_number`, `round_time`, `player`, `site` |
+| `bomb_defused` | `matchid`, `map_number`, `round_number`, `round_time`, `player`, `site`, `bomb_time_remaining` |
+| `game_paused` | `matchid`, `map_number`, `team`, `pause_type` |
+| `game_unpaused` | `matchid`, `map_number`, `team`, `pause_type` |
+
+## Example event payload
+
+The following is an example `going_live` event as sent by MatchZy:
+
+```json
+{
+  "event": "going_live",
+  "matchid": "42",
+  "map_number": 0
+}
+```
+
+And an example `round_end` event:
+
+```json
+{
+  "event": "round_end",
+  "matchid": "42",
+  "map_number": 0,
+  "round_number": 15,
+  "round_time": 47823,
+  "reason": 7,
+  "winner": {
+    "side": "ct",
+    "team": "team1"
+  },
+  "team1": {
+    "id": "team1",
+    "name": "Team Alpha",
+    "series_score": 0,
+    "score": 9,
+    "score_ct": 9,
+    "score_t": 6,
+    "side": "ct",
+    "starting_side": "t",
+    "players": []
+  },
+  "team2": {
+    "id": "team2",
+    "name": "Team Beta",
+    "series_score": 0,
+    "score": 6,
+    "score_ct": 3,
+    "score_t": 3,
+    "side": "t",
+    "starting_side": "ct",
+    "players": []
+  }
+}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="G5API returns 401 Unauthorized">
+    The `api_key` in `matchzy_remote_log_header_value` does not match the key stored for the match. Verify the key by querying `GET /matches/:id` and comparing the `api_key` field. Also confirm `matchzy_remote_log_header_key` is set to `Authorization`.
+  </Accordion>
+  <Accordion title="Events are not being received">
+    Check that `matchzy_remote_log_url` is set to the correct URL including the `/v2` path. Confirm your G5API instance is reachable from the game server network. Test with `curl` from the game server host.
+  </Accordion>
+  <Accordion title="Match is already finalized error">
+    G5API rejects events for matches that have already ended (except `series_end`, which returns 200 gracefully). Ensure you are not replaying events or using an old API key from a finished match.
+  </Accordion>
+</AccordionGroup>
+
+## Further reading
+
+- [MatchZy documentation](https://shobhit-pathak.github.io/MatchZy/) — full ConVar reference and match config format
+- [G5API v2 event reference](/api-reference/v2/events) — detailed schema for every supported event
+- [Authentication](/authentication/api-keys) — how match API keys are generated and validated

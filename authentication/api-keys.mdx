@@ -1,0 +1,116 @@
+---
+title: "API keys"
+description: "Bearer token authentication for game server events. Each match has its own API key that authorizes POST requests to the /v2 event endpoint."
+---
+
+API keys are used to authenticate game server-to-server communication. When a CS2 server plugin (MatchZy, PugSharp, or Get5) sends a match event to G5API, it includes a Bearer token in the `Authorization` header. G5API validates this token against the `api_key` stored on the match record.
+
+This is separate from session-based authentication. API keys are used exclusively for the `/v2` event ingestion endpoint, not for browser-based user actions.
+
+## How API keys work
+
+Each match record in the database has an `api_key` column. The key is generated when a match is created and is stored encrypted. When the game server posts an event:
+
+1. The server includes the key in the `Authorization` header as a Bearer token.
+2. G5API's rate limiter uses the key as the rate limit identifier (falling back to the request IP if the key is not found).
+3. The `/v2` handler validates the key against the match record before processing the event.
+
+<Note>
+API keys are per-match, not per-user. A key authorizes event submissions for one specific match. You cannot use an API key to authenticate general user API calls.
+</Note>
+
+## Retrieving your API key
+
+Each user also has a personal API key stored on their account. You can retrieve it by calling `GET /users/:user_id` while authenticated. The `api_key` field is returned only when you query your own user record or when you have admin privileges.
+
+```bash curl
+curl -X GET https://your-api.example.com/users/1 \
+  -b cookies.txt
+```
+
+Example response (own record):
+
+```json
+{
+  "user": {
+    "id": 1,
+    "name": "Player One",
+    "steam_id": "76561197960287930",
+    "admin": 0,
+    "super_admin": 0,
+    "api_key": "1:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ12"
+  }
+}
+```
+
+The format is `<user_id>:<64-character-uppercase-key>`.
+
+## Generating a new API key
+
+To rotate your API key, send a `PUT /users` request with `new_api: 1`.
+
+```bash
+curl -X PUT https://your-api.example.com/users \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '[{
+    "steam_id": "76561197960287930",
+    "new_api": 1
+  }]'
+```
+
+A new 64-character key is generated, encrypted, and stored. The old key is immediately invalidated.
+
+<Warning>
+Rotating a user's API key will not affect active match `api_key` values. Match keys are set independently when a match is created.
+</Warning>
+
+## Sending events with a Bearer token
+
+Game server plugins include the match API key in the `Authorization` header of every event POST request.
+
+<CodeGroup>
+
+```bash curl
+curl -X POST https://your-api.example.com/v2 \
+  -H "Authorization: Bearer YOUR_MATCH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "series_start",
+    "matchid": "42",
+    "params": {}
+  }'
+```
+
+```javascript fetch
+const response = await fetch('https://your-api.example.com/v2', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_MATCH_API_KEY',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    event: 'series_start',
+    matchid: '42',
+    params: {},
+  }),
+});
+```
+
+</CodeGroup>
+
+## Rate limiting
+
+All requests to `/v2` are subject to a rate limit. The limit is keyed by the Bearer token value when a valid match API key is present, or by the source IP address otherwise.
+
+| Parameter | Value |
+|-----------|-------|
+| Window | 15 minutes |
+| Max requests | 30,000 per window |
+| Exceeded response | `429 Too Many Requests` — `Too many requests from this IP. Please try again in 15 minutes.` |
+
+Under normal match conditions this limit is never reached. It exists to protect the endpoint from unintentional flooding or misconfigured plugins.
+
+<Tip>
+If you see `429` responses during a match, check whether your plugin is sending duplicate or excessively frequent events. Each round, map, and player death generates a separate event, but a standard CS2 match produces well under 30,000 events.
+</Tip>

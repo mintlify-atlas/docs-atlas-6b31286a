@@ -1,0 +1,163 @@
+---
+title: 'Get maps'
+description: 'Retrieve custom map lists for all users or a specific user.'
+---
+
+The maps endpoints manage custom map lists that override the default CS2 map pool when setting up matches. Each user can maintain their own map list.
+
+## Map object
+
+<ResponseField name="id" type="integer">
+  Unique identifier for the map list entry.
+</ResponseField>
+
+<ResponseField name="user_id" type="integer">
+  ID of the user who owns this map entry.
+</ResponseField>
+
+<ResponseField name="map_name" type="string">
+  Technical map name used by CS2, e.g. `de_dust2`.
+</ResponseField>
+
+<ResponseField name="map_display_name" type="string">
+  Human-readable map name shown in the UI.
+</ResponseField>
+
+<ResponseField name="enabled" type="boolean">
+  Whether the map is currently active in the user's pool. Defaults to `true`.
+</ResponseField>
+
+<ResponseField name="inserted_at" type="string">
+  Timestamp when the entry was created.
+</ResponseField>
+
+---
+
+## List all maps
+
+```
+GET /maps
+```
+
+Returns every map list entry across all users.
+
+### Response
+
+<ResponseField name="maplist" type="object[]">
+  Array of map objects.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/maps
+```
+
+```json 200 - Success
+{
+  "maplist": [
+    {
+      "id": 1,
+      "user_id": 42,
+      "map_name": "de_mirage",
+      "map_display_name": "Mirage",
+      "enabled": true,
+      "inserted_at": "2025-01-15T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+## Get maps by user
+
+```
+GET /maps/:user_id
+```
+
+Returns all map list entries for a specific user.
+
+### Path parameters
+
+<ParamField path="user_id" type="integer" required>
+  The database ID or Steam ID of the user.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/maps/42
+```
+
+```json 200 - Success
+{
+  "maplist": [
+    {
+      "id": 1,
+      "user_id": 42,
+      "map_name": "de_mirage",
+      "map_display_name": "Mirage",
+      "enabled": true
+    },
+    {
+      "id": 2,
+      "user_id": 42,
+      "map_name": "de_inferno",
+      "map_display_name": "Inferno",
+      "enabled": false
+    }
+  ]
+}
+```
+
+```json 404 - Not found
+{
+  "message": "Maplist does not exist in the system for given user."
+}
+```
+
+</CodeGroup>
+
+---
+
+## Get enabled maps by user
+
+```
+GET /maps/:user_id/enabled
+```
+
+Returns only the map list entries for a user where `enabled` is `true`.
+
+### Path parameters
+
+<ParamField path="user_id" type="integer" required>
+  The database ID or Steam ID of the user.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/maps/42/enabled
+```
+
+```json 200 - Success
+{
+  "maplist": [
+    {
+      "id": 1,
+      "user_id": 42,
+      "map_name": "de_mirage",
+      "map_display_name": "Mirage",
+      "enabled": true
+    }
+  ]
+}
+```
+
+</CodeGroup>

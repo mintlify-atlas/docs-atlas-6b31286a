@@ -1,0 +1,233 @@
+---
+title: "Docker Compose"
+description: "Deploy G5API with Docker Compose — the recommended production setup."
+---
+
+The repository includes a `docker-compose.yml` that starts G5API together with MariaDB, Redis, the [G5V](https://github.com/phlexplexico/g5v) front-end, and a Caddy reverse proxy with automatic HTTPS. This is the recommended way to run G5API in production.
+
+## Prerequisites
+
+- Docker and Docker Compose installed
+- A domain name pointing to your server (required for HTTPS with Caddy)
+
+## Step 1: Create the bridge network
+
+All services communicate over a dedicated Docker network. Create it before running Compose:
+
+```bash
+docker network create -d bridge get5
+```
+
+<Note>
+  The network is declared as `external: true` in `docker-compose.yml`, so you must create it manually before calling `docker-compose up`.
+</Note>
+
+## Step 2: Clone and configure
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/PhlexPlexico/G5API.git
+    cd G5API
+    ```
+  </Step>
+
+  <Step title="Edit docker-compose.yml">
+    Open `docker-compose.yml` and fill in all empty environment variable values under the `g5api` service. At minimum you must set:
+
+    - `DBKEY` — AES encryption key for database values
+    - `STEAMAPIKEY` — your Steam Web API key
+    - `SHAREDSECRET` — secret shared with the CS2 plugin
+    - `MYSQL_ROOT_PASSWORD` and `MYSQL_PASSWORD` under `get5db`
+    - `SQLPASSWORD` under `g5api` (must match `MYSQL_PASSWORD`)
+    - All `localhost` references (see step 3)
+  </Step>
+
+  <Step title="Replace localhost references">
+    By default the compose file uses `localhost` as a placeholder hostname. Replace every occurrence with your actual domain before starting.
+
+    The lines that contain `localhost` and need editing are:
+
+    | Line | Service | Field | Example value |
+    | --- | --- | --- | --- |
+    | 48 | `g5api` labels | `caddy:` | `api.example.com` |
+    | 58 | `g5api` env | `HOSTNAME` | `https://api.example.com` |
+    | 60 | `g5api` env | `CLIENTHOME` | `https://example.com` |
+    | 61 | `g5api` env | `APIURL` | `https://api.example.com/api` |
+    | 85 | `g5v` labels | `caddy:` | `example.com` |
+
+    <Tip>
+      Using a DNS service like DuckDNS gives you a free hostname and allows Caddy to obtain a valid TLS certificate automatically.
+    </Tip>
+  </Step>
+</Steps>
+
+## Service overview
+
+The `docker-compose.yml` defines five services:
+
+```yaml
+services:
+  redis:          # Redis 6 — session store
+  get5db:         # MariaDB — application database
+  caddy:          # Caddy reverse proxy — handles HTTPS termination
+  g5api:          # G5API backend (port 3301 internally)
+  g5v:            # G5V front-end
+
+networks:
+  get5:
+    external: true
+```
+
+<CodeGroup>
+
+```yaml redis
+redis:
+  image: redis:6
+  command: redis-server --requirepass super_secure_password_change_me
+  container_name: redis
+  networks:
+    - get5
+  restart: always
+```
+
+```yaml get5db
+get5db:
+  image: yobasystems/alpine-mariadb
+  container_name: get5db
+  restart: always
+  networks:
+    - get5
+  environment:
+    - MYSQL_ROOT_PASSWORD=
+    - MYSQL_DATABASE=get5
+    - MYSQL_USER=get5
+    - MYSQL_PASSWORD=
+    - MYSQL_CHARSET=utf8mb4
+    - MYSQL_COLLATION=utf8mb4_general_ci
+```
+
+```yaml caddy
+caddy:
+  image: lucaslorentz/caddy-docker-proxy:ci-alpine
+  container_name: caddy-reverse-proxy
+  restart: unless-stopped
+  networks:
+    - get5
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  ports:
+    - 80:80
+    - 443:443
+  environment:
+    - CADDY_INGRESS_NETWORKS=get5
+```
+
+```yaml g5api
+g5api:
+  image: ghcr.io/phlexplexico/g5api:latest
+  depends_on:
+    - get5db
+  container_name: G5API
+  networks:
+    - get5
+  labels:
+    caddy: localhost              # <-- replace with your domain
+    caddy.handle_path: /api/*
+    caddy.handle_path.0_reverse_proxy: "{{upstreams 3301}}"
+  volumes:
+    - ./public:/Get5API/public
+  environment:
+    - NODE_ENV=production
+    - PORT=3301
+    - DBKEY=
+    - STEAMAPIKEY=
+    - HOSTNAME=https://localhost  # <-- replace
+    - SHAREDSECRET=
+    - CLIENTHOME=https://localhost  # <-- replace
+    - APIURL=https://localhost/api  # <-- replace
+    - SQLUSER=get5
+    - SQLPASSWORD=
+    - SQLPORT=3306
+    - DATABASE=get5
+    - SQLHOST=get5db
+    - ADMINS=
+    - SUPERADMINS=
+    - REDISURL=redis://:super_secure_password_change_me@redis:6379
+    - REDISTTL=86400
+    - USEREDIS=true
+    - UPLOADDEMOS=true
+    - LOCALLOGINS=false
+  restart: always
+```
+
+</CodeGroup>
+
+## With Caddy (HTTPS)
+
+Caddy uses the `caddy.*` labels on each service to configure routing automatically. The `g5api` service exposes `/api/*` and `g5v` serves all other traffic.
+
+After editing all `localhost` references (lines 48, 58, 60, 61, and 85) to your real domain, start everything:
+
+```bash
+docker-compose up -d
+```
+
+Caddy will obtain a TLS certificate automatically on first startup. Wait a minute or two, then visit `https://yourdomain.com`.
+
+## Without Caddy
+
+If you already have Nginx, Apache, or another reverse proxy managing HTTPS on the host, remove Caddy from the compose file:
+
+1. Delete the entire `caddy:` service block.
+2. Remove all `labels:` blocks from `g5api` and `g5v`.
+3. Expose `g5api` on a host port by adding a `ports` mapping:
+
+   ```yaml
+   ports:
+     - "3301:3301"
+   ```
+
+4. Still update the `HOSTNAME`, `CLIENTHOME`, and `APIURL` environment variables (lines 58, 60, 61) to your real domain.
+5. Configure your existing reverse proxy to forward traffic to port `3301`.
+
+Then start the stack:
+
+```bash
+docker-compose up -d
+```
+
+## Monitoring
+
+Check that all containers started cleanly:
+
+```bash
+docker-compose ps
+```
+
+View G5API logs:
+
+```bash
+docker container logs G5API
+```
+
+Follow logs in real time:
+
+```bash
+docker container logs -f G5API
+```
+
+<Warning>
+  On first startup, `g5api` runs database migrations before launching. If the `get5db` container is slow to initialize, `g5api` may exit with a connection error. Run `docker-compose up -d` again to retry — the database will be ready on the second attempt.
+</Warning>
+
+## Updating
+
+Pull the latest image and recreate the container:
+
+```bash
+docker-compose pull g5api
+docker-compose up -d g5api
+```
+
+Migrations run automatically on startup, so no manual schema changes are needed.

@@ -1,0 +1,233 @@
+---
+title: 'Leaderboard'
+description: 'Retrieve lifetime and seasonal team and player standings.'
+---
+
+Leaderboard endpoints aggregate match results and player stats to produce ranked standings. All leaderboard endpoints are public and require no authentication.
+
+## Team standings
+
+### TeamStanding object
+
+<ResponseField name="name" type="string">
+  Team name.
+</ResponseField>
+
+<ResponseField name="wins" type="integer">
+  Total map wins.
+</ResponseField>
+
+<ResponseField name="losses" type="integer">
+  Total map losses.
+</ResponseField>
+
+<ResponseField name="rounddiff" type="integer">
+  Cumulative round differential (rounds won minus rounds lost).
+</ResponseField>
+
+---
+
+### Get lifetime team leaderboard
+
+```
+GET /leaderboard
+```
+
+Returns team standings across all completed, non-cancelled matches.
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/leaderboard
+```
+
+```json 200 - Success
+{
+  "leaderboard": [
+    {
+      "name": "Team Alpha",
+      "wins": 12,
+      "losses": 4,
+      "rounddiff": 87
+    },
+    {
+      "name": "Team Beta",
+      "wins": 9,
+      "losses": 7,
+      "rounddiff": -12
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+### Get seasonal team leaderboard
+
+```
+GET /leaderboard/:season_id
+```
+
+Returns team standings filtered to a specific season.
+
+### Path parameters
+
+<ParamField path="season_id" type="integer" required>
+  The ID of the season to filter by.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/leaderboard/1
+```
+
+</CodeGroup>
+
+---
+
+## Player standings
+
+### Player object
+
+<ResponseField name="steamId" type="string">
+  Steam64 ID of the player.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Player name. Falls back to Steam profile name if unavailable.
+</ResponseField>
+
+<ResponseField name="kills" type="integer">Total kills.</ResponseField>
+<ResponseField name="deaths" type="integer">Total deaths.</ResponseField>
+<ResponseField name="assists" type="integer">Total assists.</ResponseField>
+
+<ResponseField name="k1" type="integer">Single-kill rounds.</ResponseField>
+<ResponseField name="k2" type="integer">Double-kill rounds.</ResponseField>
+<ResponseField name="k3" type="integer">Triple-kill rounds.</ResponseField>
+<ResponseField name="k4" type="integer">Quadruple-kill rounds.</ResponseField>
+<ResponseField name="k5" type="integer">Ace rounds.</ResponseField>
+
+<ResponseField name="v1" type="integer">1v1 clutch rounds won.</ResponseField>
+<ResponseField name="v2" type="integer">1v2 clutch rounds won.</ResponseField>
+<ResponseField name="v3" type="integer">1v3 clutch rounds won.</ResponseField>
+<ResponseField name="v4" type="integer">1v4 clutch rounds won.</ResponseField>
+<ResponseField name="v5" type="integer">1v5 clutch rounds won.</ResponseField>
+
+<ResponseField name="trp" type="integer">
+  Total rounds played.
+</ResponseField>
+
+<ResponseField name="fba" type="integer">
+  Flashbang assists.
+</ResponseField>
+
+<ResponseField name="total_damage" type="integer">
+  Aggregate damage dealt.
+</ResponseField>
+
+<ResponseField name="hsk" type="integer">
+  Headshot kills.
+</ResponseField>
+
+<ResponseField name="hsp" type="number">
+  Headshot percentage (0–100, two decimal places).
+</ResponseField>
+
+<ResponseField name="average_rating" type="number">
+  HLTV-style rating calculated from kills, deaths, rounds played, and multi-kill rounds.
+</ResponseField>
+
+<ResponseField name="wins" type="integer">
+  Number of map wins.
+</ResponseField>
+
+<ResponseField name="total_maps" type="integer">
+  Total maps played.
+</ResponseField>
+
+<ResponseField name="enemies_flashed" type="integer">
+  Enemies flashed.
+</ResponseField>
+
+<ResponseField name="friendlies_flashed" type="integer">
+  Teammates flashed.
+</ResponseField>
+
+<ResponseField name="util_damage" type="integer">
+  Utility damage dealt.
+</ResponseField>
+
+---
+
+### Get lifetime player leaderboard
+
+```
+GET /leaderboard/players
+```
+
+Returns player standings aggregated across all completed, non-cancelled matches (excluding PUGs).
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/leaderboard/players
+```
+
+```json 200 - Success
+{
+  "leaderboard": [
+    {
+      "steamId": "76561198012345678",
+      "name": "Player1",
+      "kills": 450,
+      "deaths": 312,
+      "assists": 87,
+      "hsp": 48.22,
+      "average_rating": 1.15,
+      "wins": 18,
+      "total_maps": 30
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+### Get PUG player leaderboard
+
+```
+GET /leaderboard/players/pug
+```
+
+Returns player standings from pickup game (PUG) matches only.
+
+---
+
+### Get seasonal player leaderboard
+
+```
+GET /leaderboard/players/:season_id
+```
+
+Returns player standings filtered to matches in a specific season.
+
+<ParamField path="season_id" type="integer" required>
+  The ID of the season.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/leaderboard/players/1
+```
+
+</CodeGroup>

@@ -1,0 +1,74 @@
+---
+title: "Delete Server"
+description: "Remove a game server from G5API."
+---
+
+<Note>
+  Requires authentication. You must own the server or be a super admin.
+</Note>
+
+**`DELETE /servers/`**
+
+Permanently deletes a game server record. If the server is currently in use by an active match, deletion is blocked — cancel the match first.
+
+Super admins can delete any server. Regular users can only delete servers they own.
+
+<Warning>
+  This action is irreversible. The server record is permanently removed from the database.
+</Warning>
+
+## Request Body
+
+The request body must be a JSON **array** with a single object.
+
+<ParamField body="[0].server_id" type="integer" required>
+  The ID of the server to delete.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  `"Game server deleted successfully!"`
+</ResponseField>
+
+## Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `403`  | User does not own the server and is not a super admin. |
+| `403`  | Server is currently `in_use` by an active match. Cancel the match first. |
+| `404`  | Server with the given ID does not exist. |
+| `500`  | Internal server error or row not deleted. |
+
+<CodeGroup>
+```bash curl
+curl -X DELETE https://your-g5api-host/servers/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[{"server_id": 1}]'
+```
+
+```json 200 OK
+{
+  "message": "Game server deleted successfully!"
+}
+```
+
+```json 403 Forbidden (server in use)
+{
+  "message": "Please cancel the match before deleting this server."
+}
+```
+
+```json 403 Forbidden (not authorized)
+{
+  "message": "User is not authorized to perform action."
+}
+```
+
+```json 404 Not Found
+{
+  "message": "Server does not exist."
+}
+```
+</CodeGroup>

@@ -1,0 +1,135 @@
+---
+title: 'Update user'
+description: 'Update a user profile. Admins can update any user; non-admins can only update their own API key, password, and Challonge key.'
+---
+
+```
+PUT /users
+```
+
+Updates an existing user. The fields you can update depend on your authorization level.
+
+## Authentication
+
+Required. The behavior differs based on the requester's role:
+
+| Role | Can update |
+|------|------------|
+| **Admin or super admin** | `name`, `admin`, `super_admin`, `small_image`, `medium_image`, `large_image`, `api_key`, `password`, `challonge_api_key` |
+| **Own profile (non-admin)** | `api_key` (via `new_api`), `password` (requires `old_password`), `challonge_api_key`, `force_reset` |
+
+<Note>
+If the updated user is the current session user, their session is refreshed automatically to reflect any admin/super_admin changes.
+</Note>
+
+## Request body
+
+The body must be a JSON array with one user object at index `0`. The user is identified by `id` or `steam_id`.
+
+<ParamField body="[0].id" type="integer">
+  Database ID of the user to update. Use either `id` or `steam_id` to identify the user.
+</ParamField>
+
+<ParamField body="[0].steam_id" type="string">
+  Steam ID of the user to update. Use either `id` or `steam_id` to identify the user.
+</ParamField>
+
+<ParamField body="[0].name" type="string">
+  New display name. Admin only.
+</ParamField>
+
+<ParamField body="[0].admin" type="integer">
+  Set to `1` or `0` to change admin status. Admin only.
+</ParamField>
+
+<ParamField body="[0].super_admin" type="integer">
+  Set to `1` or `0` to change super admin status. Admin only.
+</ParamField>
+
+<ParamField body="[0].small_image" type="string">
+  Updated small avatar URL. Admin only.
+</ParamField>
+
+<ParamField body="[0].medium_image" type="string">
+  Updated medium avatar URL. Admin only.
+</ParamField>
+
+<ParamField body="[0].large_image" type="string">
+  Updated large avatar URL. Admin only.
+</ParamField>
+
+<ParamField body="[0].new_api" type="integer">
+  Set to `1` to regenerate the user's API key. A new 64-character uppercase key is generated and stored encrypted.
+</ParamField>
+
+<ParamField body="[0].password" type="string">
+  New password. For non-admins, requires `old_password` to be provided and correct. The password is bcrypt-hashed before storage.
+</ParamField>
+
+<ParamField body="[0].old_password" type="string">
+  The user's current password. Required when a non-admin is changing their password.
+</ParamField>
+
+<ParamField body="[0].force_reset" type="boolean">
+  If `true`, sets the user's password to `NULL` (removes it). Own profile only.
+</ParamField>
+
+<ParamField body="[0].challonge_api_key" type="string">
+  Updated [Challonge API key](https://challonge.com/settings/developer). Stored encrypted.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  Confirmation message: `"User successfully updated!"`
+</ResponseField>
+
+## Errors
+
+| Status | Description |
+|--------|-------------|
+| `403` | Not authorized, or `old_password` does not match the current password. |
+| `412` | No update data provided. |
+| `500` | Internal server error. |
+
+## Examples
+
+<CodeGroup>
+
+```bash Admin updating a user's admin status
+curl -X PUT http://localhost:3301/users \
+  -H 'Content-Type: application/json' \
+  -H 'Cookie: G5API=<session_cookie>' \
+  -d '[{
+    "steam_id": "76561198012345678",
+    "admin": 1,
+    "super_admin": 0
+  }]'
+```
+
+```bash User regenerating their API key
+curl -X PUT http://localhost:3301/users \
+  -H 'Content-Type: application/json' \
+  -H 'Cookie: G5API=<session_cookie>' \
+  -d '[{
+    "steam_id": "76561198012345678",
+    "new_api": 1
+  }]'
+```
+
+```bash User changing their password
+curl -X PUT http://localhost:3301/users \
+  -H 'Content-Type: application/json' \
+  -H 'Cookie: G5API=<session_cookie>' \
+  -d '[{
+    "steam_id": "76561198012345678",
+    "old_password": "currentpassword",
+    "password": "newpassword"
+  }]'
+```
+
+</CodeGroup>
+
+```json
+{ "message": "User successfully updated!" }
+```

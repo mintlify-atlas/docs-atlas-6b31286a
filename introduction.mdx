@@ -1,0 +1,83 @@
+---
+title: "Introduction"
+description: "G5API is a REST API backend for managing CS2 matches, teams, servers, and tournament seasons using MatchZy, PugSharp, and Get5 plugins."
+---
+
+<img
+  src="https://media.brand.dev/5ffd6ce4-2434-4b4b-920a-f8cacac8b48b.svg"
+  alt="G5API"
+  style={{ maxWidth: "300px", marginBottom: "2rem" }}
+/>
+
+## What is G5API?
+
+G5API is a production-ready Express/TypeScript REST API that serves as the backend for CS2 tournament and match management. It replaces the legacy [get5-web](https://github.com/phlexplexico/get5-web) panel with a modern, maintainable Node.js architecture.
+
+The API connects to your CS2 game servers, receives real-time match events from plugins, and stores all match data in a MySQL/MariaDB database. It supports Steam OAuth and local authentication, manages teams and rosters, tracks per-player and per-match statistics, and integrates with Challonge for tournament bracket management.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get G5API running in under 10 minutes using Docker
+  </Card>
+  <Card title="Installation" icon="wrench" href="/installation">
+    Manual installation guide for Node.js, MySQL, and Redis
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Full REST API documentation with request/response schemas
+  </Card>
+  <Card title="Plugin Integration" icon="plug" href="/plugins/overview">
+    Connect MatchZy, PugSharp, or Get5 to your API instance
+  </Card>
+</CardGroup>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Match management" icon="trophy">
+    Create, configure, and control CS2 matches with full veto and side-selection tracking
+  </Card>
+  <Card title="Team & roster management" icon="users">
+    Manage teams with player rosters, captain assignments, and authentication tokens
+  </Card>
+  <Card title="Statistics tracking" icon="chart-bar">
+    Per-map and per-player stats including kills, deaths, assists, ADR, and more
+  </Card>
+  <Card title="Season & tournament support" icon="calendar">
+    Organize matches into seasons with Challonge bracket integration
+  </Card>
+  <Card title="Game server RCON" icon="server">
+    Issue RCON commands directly to your CS2 servers from the API
+  </Card>
+  <Card title="Steam OAuth" icon="steam">
+    Authenticate users via Steam or local username/password login
+  </Card>
+</CardGroup>
+
+## Supported plugins
+
+G5API supports receiving real-time match events from three CS2 plugins:
+
+- **[MatchZy](https://shobhit-pathak.github.io/MatchZy/)** — A popular CS2 match plugin with native G5API support
+- **[PugSharp](https://github.com/Lan2Play/PugSharp)** — A CS2 Sharp-based match plugin with G5API integration
+- **[Get5](https://github.com/splewis/get5)** — The original CS:GO plugin; legacy v1 event format supported
+
+<Note>
+G5API is a **backend API only**. It does not include a user interface. For a ready-made frontend, use [G5V](https://github.com/phlexplexico/g5v) or build your own using the REST API.
+</Note>
+
+## Technology stack
+
+| Component | Technology |
+|-----------|------------|
+| Runtime | Node.js ≥ 16.17.0 |
+| Framework | Express 4 |
+| Language | TypeScript 5 |
+| Database | MySQL / MariaDB |
+| Session store | Redis (optional) |
+| Authentication | Passport.js (Steam OAuth + local) |
+| Process manager | PM2 |
+| Containerization | Docker |
+
+## License
+
+G5API is released under the [MIT License](https://github.com/PhlexPlexico/G5API/blob/master/LICENSE). A copy of the license must be included with the software.

@@ -1,0 +1,243 @@
+---
+title: "Get Servers"
+description: "Retrieve game servers registered in G5API."
+---
+
+<Note>
+  All server endpoints require authentication via a valid session cookie. The fields returned vary based on the authenticated user's role.
+</Note>
+
+## Field visibility by role
+
+| Field | Regular user | Admin | Super admin |
+|-------|-------------|-------|-------------|
+| `id`, `display_name`, `flag`, `public_server` | Public servers only | All servers | All servers |
+| `ip_string`, `port`, `gotv_port`, `in_use` | — | All servers | All servers |
+| `rcon_password` (decrypted) | — | — | All servers |
+
+---
+
+### Get All Servers
+
+**`GET /servers/`**
+
+Returns all servers visible to the authenticated user. Results depend on the user's role — see the table above.
+
+#### Response
+
+<ResponseField name="servers" type="array">
+  Array of server objects.
+  <Expandable title="Server object">
+    <ResponseField name="id" type="integer">
+      Unique server ID.
+    </ResponseField>
+    <ResponseField name="display_name" type="string">
+      Human-readable server name.
+    </ResponseField>
+    <ResponseField name="ip_string" type="string">
+      IP address or hostname of the server.
+    </ResponseField>
+    <ResponseField name="port" type="integer">
+      Game server port.
+    </ResponseField>
+    <ResponseField name="gotv_port" type="integer">
+      GOTV (spectator) port, if configured.
+    </ResponseField>
+    <ResponseField name="rcon_password" type="string">
+      Decrypted RCON password. Only returned for super admins.
+    </ResponseField>
+    <ResponseField name="public_server" type="boolean">
+      Whether the server is available for anyone to use.
+    </ResponseField>
+    <ResponseField name="in_use" type="boolean">
+      Whether the server is currently hosting an active match.
+    </ResponseField>
+    <ResponseField name="flag" type="string">
+      Two-letter country code for the server's location.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Display name of the server's owner.
+    </ResponseField>
+    <ResponseField name="user_id" type="integer">
+      ID of the server's owner.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `401`  | User is not authenticated. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/servers/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE"
+```
+
+```json 200 OK
+{
+  "servers": [
+    {
+      "id": 1,
+      "in_use": 0,
+      "display_name": "EU Server 1",
+      "ip_string": "192.168.1.100",
+      "port": 27015,
+      "gotv_port": 27020,
+      "public_server": 1,
+      "flag": "DE",
+      "name": "admin",
+      "user_id": 1
+    }
+  ]
+}
+```
+</CodeGroup>
+
+---
+
+### Get Available Servers
+
+**`GET /servers/available`**
+
+Returns servers that are not currently in use (`in_use = 0`). Useful for populating a server selection list when creating a match.
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/servers/available \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE"
+```
+
+```json 200 OK
+{
+  "servers": [
+    {
+      "id": 1,
+      "display_name": "EU Server 1",
+      "ip_string": "192.168.1.100",
+      "port": 27015,
+      "public_server": 1,
+      "flag": "DE",
+      "name": "admin",
+      "user_id": 1
+    }
+  ]
+}
+```
+</CodeGroup>
+
+---
+
+### Get My Servers
+
+**`GET /servers/myservers`**
+
+Returns all servers owned by the authenticated user, with decrypted RCON passwords.
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/servers/myservers \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE"
+```
+
+```json 200 OK
+{
+  "servers": [
+    {
+      "id": 1,
+      "in_use": 0,
+      "ip_string": "192.168.1.100",
+      "port": 27015,
+      "rcon_password": "supersecret",
+      "display_name": "EU Server 1",
+      "public_server": 1,
+      "name": "admin",
+      "user_id": 1,
+      "flag": "DE",
+      "gotv_port": 27020
+    }
+  ]
+}
+```
+</CodeGroup>
+
+---
+
+### Get Server by ID
+
+**`GET /servers/:server_id`**
+
+Returns information for a single server. If the authenticated user is the owner or a super admin, full details including the decrypted RCON password are returned. Other authenticated users receive only the IP and port.
+
+#### Path Parameters
+
+<ParamField path="server_id" type="integer" required>
+  The unique ID of the server.
+</ParamField>
+
+#### Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `404`  | Server not found. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/servers/1 \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE"
+```
+
+```json 200 OK (owner / super admin)
+{
+  "server": {
+    "id": 1,
+    "in_use": 0,
+    "ip_string": "192.168.1.100",
+    "port": 27015,
+    "rcon_password": "supersecret",
+    "display_name": "EU Server 1",
+    "public_server": 1,
+    "name": "admin",
+    "flag": "DE",
+    "gotv_port": 27020
+  }
+}
+```
+
+```json 200 OK (other user)
+{
+  "server": {
+    "ip_string": "192.168.1.100",
+    "port": 27015
+  }
+}
+```
+</CodeGroup>
+
+---
+
+### Get Public Server Count
+
+<Note>
+  This endpoint is publicly accessible — no authentication is required.
+</Note>
+
+**`GET /servers/publiccount`**
+
+Returns the number of servers that are marked as public.
+
+<CodeGroup>
+```bash curl
+curl -X GET https://your-g5api-host/servers/publiccount
+```
+
+```json 200 OK
+{
+  "servers": 4
+}
+```
+</CodeGroup>

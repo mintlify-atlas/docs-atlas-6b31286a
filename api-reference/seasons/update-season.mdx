@@ -1,0 +1,89 @@
+---
+title: 'Update season'
+description: 'Update an existing season name, dates, or CVARs.'
+---
+
+```
+PUT /seasons
+```
+
+Updates an existing season. Only the owner of the season or a super admin can perform this action. Providing `season_cvar` replaces all existing CVARs for the season.
+
+<Warning>
+  Requires authentication. Returns `403` if the authenticated user does not own the season and is not a super admin.
+</Warning>
+
+## Request body
+
+Send a JSON array containing one season object.
+
+<ParamField body="season_id" type="integer" required>
+  The ID of the season to update.
+</ParamField>
+
+<ParamField body="name" type="string">
+  Updated display name for the season.
+</ParamField>
+
+<ParamField body="start_date" type="string">
+  Updated start date in ISO 8601 format.
+</ParamField>
+
+<ParamField body="end_date" type="string">
+  Updated end date in ISO 8601 format. Pass `null` to remove the end date.
+</ParamField>
+
+<ParamField body="season_cvar" type="object">
+  Replacement key-value CVAR pairs. When provided, all existing CVARs for the season are deleted and replaced with these values.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request PUT \
+  --url https://your-g5api-host/seasons \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[
+    {
+      "season_id": 7,
+      "name": "Spring 2025 Updated",
+      "end_date": "2025-07-01T00:00:00.000Z",
+      "season_cvar": {
+        "mp_friendlyfire": "0"
+      }
+    }
+  ]'
+```
+
+```json 200 - Success
+{
+  "message": "Season updated successfully!"
+}
+```
+
+```json 400 - Missing season ID
+{
+  "message": "No season ID provided."
+}
+```
+
+```json 403 - Unauthorized
+{
+  "message": "User is not authorized to perform action."
+}
+```
+
+```json 404 - Not found
+{
+  "message": "No season found."
+}
+```
+
+</CodeGroup>

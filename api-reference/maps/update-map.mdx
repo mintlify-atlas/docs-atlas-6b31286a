@@ -1,0 +1,120 @@
+---
+title: "Update map"
+description: "Update or delete a map in the authenticated user's custom map pool."
+---
+
+<Warning>
+  Both endpoints on this page require authentication. Update and delete operations are restricted to the entry's owner.
+</Warning>
+
+## Update a map
+
+```
+PUT /maps
+```
+
+Updates the display name, technical name, or enabled status of an existing map list entry. Only the owner of the entry can update it.
+
+### Request body
+
+Send a JSON array containing one object.
+
+<ParamField body="id" type="integer" required>
+  The ID of the map list entry to update.
+</ParamField>
+
+<ParamField body="map_name" type="string">
+  Updated technical map name.
+</ParamField>
+
+<ParamField body="map_display_name" type="string">
+  Updated human-readable map name.
+</ParamField>
+
+<ParamField body="enabled" type="boolean">
+  Updated enabled status.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request PUT \
+  --url https://your-g5api-host/maps \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[
+    {
+      "id": 5,
+      "map_display_name": "Vertigo (Updated)",
+      "enabled": false
+    }
+  ]'
+```
+
+```json 200 - Success
+{
+  "message": "Map updated successfully."
+}
+```
+
+```json 412 - Missing ID
+{
+  "message": "No map ID was provided to update."
+}
+```
+
+</CodeGroup>
+
+---
+
+## Delete a map
+
+```
+DELETE /maps
+```
+
+Removes a map list entry. The entry must belong to the authenticated user.
+
+### Request body
+
+Send a JSON array containing one object.
+
+<ParamField body="id" type="integer" required>
+  The ID of the map list entry to delete.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request DELETE \
+  --url https://your-g5api-host/maps \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[{ "id": 5 }]'
+```
+
+```json 200 - Success
+{
+  "message": "Map deleted successfully."
+}
+```
+
+```json 412 - Missing ID
+{
+  "message": "No map ID was provided to delete."
+}
+```
+
+</CodeGroup>

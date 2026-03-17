@@ -1,0 +1,123 @@
+---
+title: "Configuration overview"
+description: "How G5API's configuration system works, including file locations, environments, and the key sections in each config file."
+---
+
+G5API uses the [`config`](https://www.npmjs.com/package/config) npm package to load environment-specific JSON files from the `config/` directory at the project root. The correct file is selected automatically based on the `NODE_ENV` environment variable.
+
+## Config file locations
+
+<Tree>
+  <Tree.Folder name="config" defaultOpen>
+    <Tree.File name="development.json" />
+    <Tree.File name="development.json.template" />
+    <Tree.File name="production.json" />
+    <Tree.File name="production.json.template" />
+    <Tree.File name="test.json" />
+    <Tree.File name="test.json.template" />
+  </Tree.Folder>
+</Tree>
+
+The `.template` files are committed to the repository as reference. They contain placeholder values and must **not** be used directly. You must copy each template to a file without the `.template` suffix and fill in real values before starting the application.
+
+```bash
+cp config/production.json.template config/production.json
+```
+
+<Warning>
+Never commit your `production.json`, `development.json`, or `test.json` files. They contain secrets such as database passwords and API keys.
+</Warning>
+
+## Environments
+
+| `NODE_ENV` value | Config file loaded | Typical use |
+|---|---|---|
+| `development` (default) | `config/development.json` | Local development |
+| `production` | `config/production.json` | Deployed servers |
+| `test` | `config/test.json` | Automated test runs (`yarn test`) |
+
+If `NODE_ENV` is not set, Node defaults to `development`.
+
+## Config file structure
+
+Every config file shares the same top-level structure. The `development.json.template` below illustrates all available keys with their default development values:
+
+```json development.json.template
+{
+  "server": {
+    "port": 3301,
+    "hostname": "http://localhost",
+    "dbKey": "Database 16 Byte Key.",
+    "steamAPIKey": "API Key For Steam Calls.",
+    "sharedSecret": "a secure secret for session sigining.",
+    "clientHome": "http://localhost:8080",
+    "useRedis": true,
+    "apiURL": "http://localhost:8080/api/",
+    "uploadDemos": false,
+    "localLoginEnabled": true,
+    "redisUrl": "redis://:super_secure@localhost:6379",
+    "redisTTL": 86400
+  },
+  "development": {
+    "driver": "mysql",
+    "user": "get5_user",
+    "password": "",
+    "database": "get5dev",
+    "multipleStatements": true,
+    "flags": { "ENV": "MYSQL_FLAGS" },
+    "host": "127.0.0.1",
+    "port": 3306,
+    "connectionLimit": 15
+  },
+  "admins": {
+    "steam_ids": "admins,go,here"
+  },
+  "super_admins": {
+    "steam_ids": "super_admins,go,here"
+  }
+}
+```
+
+## Key sections
+
+<AccordionGroup>
+  <Accordion title="server">
+    Controls the HTTP server, authentication, session management, and feature flags. This section is shared across all environments. Key fields include `port`, `hostname`, `steamAPIKey`, `sharedSecret`, `clientHome`, `apiURL`, `useRedis`, `redisUrl`, `redisTTL`, `uploadDemos`, and `localLoginEnabled`.
+
+    See [Environment variables](/configuration/environment-variables) for a full reference of each field.
+  </Accordion>
+
+  <Accordion title="development / production / test">
+    The database connection block. The top-level key must match the current environment name — `development`, `production`, or `test`. It contains the MySQL/MariaDB connection parameters: `driver`, `user`, `password`, `database`, `host`, `port`, `connectionLimit`, `multipleStatements`, and `flags`.
+
+    See [Database](/configuration/database) for details.
+  </Accordion>
+
+  <Accordion title="admins">
+    A comma-separated list of Steam64 IDs that should be granted admin access on first login. The value is read at startup and applied whenever a matching Steam ID authenticates.
+
+    ```json
+    "admins": {
+      "steam_ids": "76561198012345678,76561198087654321"
+    }
+    ```
+
+    See [Steam OAuth](/configuration/steam-oauth) for context on how admin IDs are applied.
+  </Accordion>
+
+  <Accordion title="super_admins">
+    A comma-separated list of Steam64 IDs granted super-admin access. Super admins have full access to all resources regardless of ownership.
+
+    ```json
+    "super_admins": {
+      "steam_ids": "76561198099999999"
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Docker deployments
+
+When running G5API in Docker, config values are injected via environment variables rather than JSON files. The `production.json.template` contains `$VARIABLE` placeholders that map directly to the environment variables listed in the `docker container run` command.
+
+See [Environment variables](/configuration/environment-variables) for the full list, and [Docker deployment](/deployment/docker) for the complete run command.

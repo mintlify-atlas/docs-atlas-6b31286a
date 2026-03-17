@@ -1,0 +1,100 @@
+---
+title: 'Game server events overview'
+description: 'The v2 API receives real-time match events from CS2 server plugins such as MatchZy and PugSharp.'
+---
+
+The v2 API is the primary interface between your CS2 game servers and G5API. Game server plugins post structured JSON event payloads to this endpoint as matches progress, and G5API updates match state, player statistics, and series results accordingly.
+
+## Base path
+
+All v2 game server event submissions use a single endpoint:
+
+```
+POST /v2
+```
+
+Demo uploads and backup management use dedicated sub-paths:
+
+| Path | Method | Description |
+| --- | --- | --- |
+| `/v2` | `POST` | Submit a match event |
+| `/v2/demo` | `POST` | Upload a demo file |
+| `/v2/backup` | `POST` | Upload a round backup file |
+
+## Authentication
+
+All requests must include a Bearer token in the `Authorization` header. The token must match the `api_key` stored for the match in the database.
+
+```http
+Authorization: <match_api_key>
+```
+
+If the API key is missing or does not match the match record, the server returns `401 Unauthorized`.
+
+<Note>
+  The `matchid` field in the request body is optional. If omitted, G5API looks up the match by the provided API key. If neither is resolvable, the request is rejected.
+</Note>
+
+## Rate limiting
+
+Requests are rate-limited to **30,000 requests per 15 minutes**. The rate limit key is the match `api_key` when it can be resolved from the database, or the client IP address as a fallback.
+
+When the limit is exceeded, the server responds with:
+
+```
+HTTP 429 Too Many Requests
+
+Too many requests from this IP. Please try again in 15 minutes.
+```
+
+## Event types overview
+
+The `event` field in the request body determines how G5API processes the payload. Events fall into two categories.
+
+### Series flow events
+
+Series flow events track the lifecycle of a match series — from veto through final result.
+
+| Event | Trigger |
+| --- | --- |
+| `map_picked` | A team picks a map during the veto phase |
+| `map_vetoed` | A team vetoes a map during the veto phase |
+| `side_picked` | A team picks starting side for a map |
+| `backup_loaded` | A round backup is restored |
+| `map_result` | A single map in the series concludes |
+| `series_end` | The entire match series concludes |
+
+### Map flow events
+
+Map flow events track in-game state during an active map.
+
+| Event | Trigger |
+| --- | --- |
+| `going_live` | A map starts (knife round or first round) |
+| `round_start` | A round begins |
+| `round_end` | A round concludes |
+| `player_death` | A player is eliminated in a round |
+| `bomb_planted` | The bomb is planted |
+| `bomb_defused` | The bomb is defused |
+| `game_paused` | The match is paused |
+| `game_unpaused` | The match is unpaused |
+
+### Handled automatically
+
+The `demo_upload_ended` event and `series_end` on an already-finalized match are both accepted with a `200 OK` and no further processing.
+
+Unrecognized event strings receive a `202 Accepted` response indicating the event is not implemented.
+
+## Response format
+
+All responses return a JSON body with a `message` field.
+
+```json
+{ "message": "Success" }
+```
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Event processed successfully |
+| `202` | Event received but not implemented |
+| `401` | Missing or invalid API key, or match already finalized |

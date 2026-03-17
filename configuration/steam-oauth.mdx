@@ -1,0 +1,159 @@
+---
+title: "Steam OAuth"
+description: "Configure Steam OpenID authentication, admin Steam IDs, and the redirect flow for G5API."
+---
+
+G5API authenticates users via Steam OpenID using [`passport-steam`](https://github.com/liamcurry/passport-steam). On successful login, the user's Steam profile is looked up in the database; new users are created automatically with a generated API key and a default map pool.
+
+## Required configuration
+
+Four config keys must be set correctly for Steam login to work:
+
+| Config key | Environment variable | Purpose |
+|---|---|---|
+| `server.steamAPIKey` | `STEAMAPIKEY` | Authenticates requests to the Steam Web API |
+| `server.apiURL` | `APIURL` | Sets the OAuth `realm` and `returnURL` |
+| `server.clientHome` | `CLIENTHOME` | Redirect destination after successful login |
+| `server.sharedSecret` | `SHAREDSECRET` | Signs the Express session cookie |
+
+## Getting a Steam API key
+
+<Steps>
+  <Step title="Register your domain">
+    Go to [https://steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) and log in with your Steam account.
+  </Step>
+  <Step title="Enter your domain">
+    Enter the domain name of your G5API deployment. For local development, use `localhost`.
+  </Step>
+  <Step title="Copy the key">
+    Copy the generated API key and set it as `steamAPIKey` in your config file or as the `STEAMAPIKEY` environment variable.
+  </Step>
+</Steps>
+
+<Warning>
+Keep your Steam API key private. Do not commit it to version control.
+</Warning>
+
+## Configuration keys
+
+### steamAPIKey
+
+<ParamField path="server.steamAPIKey" type="string" required>
+  Your Steam Web API key. Passed to the `passport-steam` strategy as `apiKey`. Without a valid key, all Steam login attempts will fail.
+
+  ```json
+  "steamAPIKey": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+  ```
+</ParamField>
+
+### apiURL
+
+<ParamField path="server.apiURL" type="string" required>
+  The publicly reachable base URL of your G5API instance, including the trailing slash. Steam uses this value in two ways:
+
+  - **`realm`**: Tells Steam which domain is allowed to receive login callbacks. Must match the domain you registered with your API key.
+  - **`returnURL`**: The full callback URL Steam redirects to after authentication. Constructed as `apiURL + "/auth/steam/return"`.
+
+  ```json
+  "apiURL": "https://api.example.com/"
+  ```
+
+  The resulting return URL would be `https://api.example.com//auth/steam/return`.
+
+  <Warning>
+  If `apiURL` does not match the actual host the API is served from, Steam will reject the authentication callback with an "Invalid realm" error.
+  </Warning>
+</ParamField>
+
+### clientHome
+
+<ParamField path="server.clientHome" type="string" required>
+  URL of your frontend application. After Steam redirects back to `/auth/steam/return` and the session is established, G5API redirects the user's browser to this URL.
+
+  This value is also used as the `origin` for CORS headers, so it must exactly match the URL your frontend is served from, including the scheme and port.
+
+  ```json
+  "clientHome": "https://app.example.com"
+  ```
+
+  For local development with G5V on port 8080:
+
+  ```json
+  "clientHome": "http://localhost:8080"
+  ```
+</ParamField>
+
+### sharedSecret
+
+<ParamField path="server.sharedSecret" type="string" required>
+  A secret string used to sign Express session cookies. Use a long, randomly generated value. This is not a Steam-specific setting, but it protects the session that is created after Steam login completes.
+
+  ```bash
+  # Generate a suitable value on Linux/macOS
+  openssl rand -hex 32
+  ```
+</ParamField>
+
+## Authentication flow
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant G5API
+    participant Steam
+
+    Browser->>G5API: GET /auth/steam
+    G5API->>Steam: Redirect to Steam OpenID (realm, returnURL)
+    Steam->>Browser: Steam login page
+    Browser->>Steam: User logs in
+    Steam->>G5API: Callback to /auth/steam/return
+    G5API->>Steam: Verify identity via steamAPIKey
+    G5API->>G5API: Create or update user record
+    G5API->>Browser: Redirect to clientHome
+```
+
+## Admin and super-admin Steam IDs
+
+When a user logs in via Steam, G5API checks their Steam64 ID against the `admins.steam_ids` and `super_admins.steam_ids` lists in the config file. If a match is found, the user's `admin` or `super_admin` flag is set in the database.
+
+<Note>
+Admin flags are re-evaluated on every login. If you add a Steam ID to the admin list and the user logs in again, they will be granted the appropriate access. Removing a Steam ID from the list will revoke the flag on next login.
+</Note>
+
+### Setting admin IDs
+
+```json production.json
+{
+  "admins": {
+    "steam_ids": "76561198012345678,76561198087654321"
+  },
+  "super_admins": {
+    "steam_ids": "76561198099999999"
+  }
+}
+```
+
+Or in Docker via environment variables:
+
+```bash
+-e ADMINS="76561198012345678,76561198087654321" \
+-e SUPERADMINS="76561198099999999"
+```
+
+### Finding a Steam64 ID
+
+You can find any player's Steam64 ID using [SteamID.io](https://steamid.io/) or by looking at the URL of their Steam profile page. Steam64 IDs are 17-digit numbers starting with `7656119`.
+
+### Permission levels
+
+| Level | `admin` flag | `super_admin` flag | Access |
+|---|---|---|---|
+| User | `0` | `0` | Can manage their own teams, servers, and matches |
+| Admin | `1` | `0` | Elevated access; can manage other users' resources |
+| Super admin | `0` | `1` | Full unrestricted access to all resources |
+
+## Local login fallback
+
+If `server.localLoginEnabled` is `true`, users can also register and log in with a username and password via `POST /register` and `POST /login`. Local users must supply a Steam64 ID at registration, which is used to set admin flags using the same lists.
+
+See [Local login](/authentication/local-login) for details.

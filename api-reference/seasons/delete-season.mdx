@@ -1,0 +1,58 @@
+---
+title: 'Delete season'
+description: 'Delete a season and NULL the season_id on any linked matches.'
+---
+
+```
+DELETE /seasons
+```
+
+Deletes a season. Any matches that referenced the season have their `season_id` set to `NULL`. Only the season owner or a super admin can delete a season.
+
+<Warning>
+  This action is irreversible. Deleting a season does not delete the associated matches, but they will no longer be linked to any season.
+</Warning>
+
+## Request body
+
+Send a JSON array containing one object.
+
+<ParamField body="season_id" type="integer" required>
+  The ID of the season to delete.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request DELETE \
+  --url https://your-g5api-host/seasons \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[{ "season_id": 7 }]'
+```
+
+```json 200 - Success
+{
+  "message": "Season deleted successfully!"
+}
+```
+
+```json 403 - Unauthorized
+{
+  "message": "User is not authorized to perform action."
+}
+```
+
+```json 404 - Not found
+{
+  "message": "No season found."
+}
+```
+
+</CodeGroup>

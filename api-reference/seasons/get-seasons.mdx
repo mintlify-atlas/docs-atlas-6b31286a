@@ -1,0 +1,211 @@
+---
+title: 'Get seasons'
+description: 'Retrieve seasons from G5API, including season CVARs and match lists.'
+---
+
+The seasons endpoints let you list all seasons, view your own seasons, and retrieve matches and CVARs for a specific season.
+
+<Note>
+  The `/myseasons` and `/myseasons/available` endpoints require authentication. All other GET endpoints are public.
+</Note>
+
+## List all seasons
+
+```
+GET /seasons
+```
+
+Returns every season in the system, with associated CVARs where set.
+
+### Response
+
+<ResponseField name="seasons" type="object[]">
+  Array of season objects.
+  <Expandable title="season properties">
+    <ResponseField name="id" type="integer">
+      Unique season identifier.
+    </ResponseField>
+    <ResponseField name="user_id" type="integer">
+      ID of the user who owns the season.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Display name of the season.
+    </ResponseField>
+    <ResponseField name="start_date" type="string">
+      Season start date in ISO 8601 format.
+    </ResponseField>
+    <ResponseField name="end_date" type="string">
+      Season end date in ISO 8601 format. Null if the season has no end date.
+    </ResponseField>
+    <ResponseField name="cvars" type="object">
+      Key-value pairs of CS2 convars applied to all matches in the season. Omitted when no CVARs are set.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/seasons
+```
+
+```json 200 - Success
+{
+  "seasons": [
+    {
+      "id": 1,
+      "user_id": 42,
+      "name": "Spring 2025",
+      "start_date": "2025-03-01T00:00:00.000Z",
+      "end_date": "2025-06-01T00:00:00.000Z",
+      "cvars": {
+        "mp_friendlyfire": "1",
+        "sv_cheats": "0"
+      }
+    }
+  ]
+}
+```
+
+```json 404 - Not found
+{
+  "message": "No seasons found."
+}
+```
+
+</CodeGroup>
+
+---
+
+## List your seasons
+
+```
+GET /seasons/myseasons
+```
+
+Returns all seasons owned by the authenticated user.
+
+<Warning>
+  Requires authentication. Returns `401` if not logged in.
+</Warning>
+
+---
+
+## List available seasons
+
+```
+GET /seasons/myseasons/available
+```
+
+Returns seasons owned by the authenticated user where `end_date` is in the future or is null. Super admins receive all currently-active seasons across all users.
+
+<Warning>
+  Requires authentication.
+</Warning>
+
+---
+
+## Get season by ID
+
+```
+GET /seasons/:season_id
+```
+
+Returns the season record along with all matches that belong to it.
+
+### Path parameters
+
+<ParamField path="season_id" type="integer" required>
+  The unique ID of the season.
+</ParamField>
+
+### Response
+
+<ResponseField name="season" type="object">
+  The season record.
+</ResponseField>
+
+<ResponseField name="matches" type="object[]">
+  All matches associated with the season.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/seasons/1
+```
+
+```json 200 - Success
+{
+  "season": {
+    "id": 1,
+    "name": "Spring 2025",
+    "start_date": "2025-03-01T00:00:00.000Z",
+    "end_date": "2025-06-01T00:00:00.000Z"
+  },
+  "matches": [
+    {
+      "id": 10,
+      "team1_id": 3,
+      "team2_id": 5,
+      "winner": 3,
+      "season_id": 1
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+## Get season CVARs
+
+```
+GET /seasons/:season_id/cvar
+```
+
+Returns the CVAR key-value pairs configured for the given season.
+
+<Warning>
+  Requires authentication.
+</Warning>
+
+### Path parameters
+
+<ParamField path="season_id" type="integer" required>
+  The unique ID of the season.
+</ParamField>
+
+### Response
+
+<ResponseField name="cvars" type="object">
+  Key-value pairs of CS2 convars. Keys are the convar names; values are the convar values.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-g5api-host/seasons/1/cvar \
+  --cookie "session=YOUR_SESSION"
+```
+
+```json 200 - Success
+{
+  "cvars": {
+    "mp_friendlyfire": "1",
+    "sv_cheats": "0"
+  }
+}
+```
+
+```json 404 - No CVARs
+{
+  "message": "No cvars found for season id 1."
+}
+```
+
+</CodeGroup>

@@ -1,0 +1,81 @@
+---
+title: "Delete Team"
+description: "Delete a team or remove a single player from a team in G5API."
+---
+
+<Note>
+  Requires authentication. You must own the team or be a super admin.
+</Note>
+
+**`DELETE /teams/`**
+
+Deletes an entire team and all of its associated roster data. If the team has a stored logo file (PNG or SVG), it is also removed from disk.
+
+Alternatively, if a `steam_id` is provided in the request body, only that single player is removed from the team roster — the team itself is not deleted.
+
+## Request Body
+
+The request body must be a JSON **array** with a single object.
+
+<ParamField body="[0].team_id" type="integer" required>
+  The ID of the team to delete.
+</ParamField>
+
+<ParamField body="[0].steam_id" type="string">
+  If provided, only removes this Steam ID from the team's roster. The team itself is left intact.
+</ParamField>
+
+## Response
+
+<ResponseField name="message" type="string">
+  - `"Team has been deleted successfully!"` — full team deletion.
+  - `"Team member deleted successfully!"` — single player removal.
+</ResponseField>
+
+## Error Responses
+
+| Status | Description |
+|--------|-------------|
+| `403`  | Authenticated user does not own the team and is not a super admin. |
+| `404`  | Team with the given ID does not exist. |
+| `500`  | Internal server error. |
+
+<CodeGroup>
+```bash Delete entire team
+curl -X DELETE https://your-g5api-host/teams/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[{"team_id": 7}]'
+```
+
+```bash Remove a player
+curl -X DELETE https://your-g5api-host/teams/ \
+  --cookie "connect.sid=YOUR_SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '[{"team_id": 7, "steam_id": "76561198012345678"}]'
+```
+
+```json 200 OK (team deleted)
+{
+  "message": "Team has been deleted successfully!"
+}
+```
+
+```json 200 OK (player removed)
+{
+  "message": "Team member deleted successfully!"
+}
+```
+
+```json 403 Forbidden
+{
+  "message": "User is not authorized to perform action."
+}
+```
+
+```json 404 Not Found
+{
+  "message": "Team does not exist."
+}
+```
+</CodeGroup>

@@ -1,0 +1,151 @@
+---
+title: 'Create season'
+description: 'Create a new season, optionally with default CVARs or by importing a Challonge tournament.'
+---
+
+<Warning>
+  Both endpoints on this page require authentication.
+</Warning>
+
+## Create a season
+
+```
+POST /seasons
+```
+
+Creates a new season. The season is associated with the authenticated user. If `season_cvar` is provided, those key-value pairs are stored and applied automatically to any match in the season.
+
+### Request body
+
+Send a JSON array containing one season object.
+
+<ParamField body="name" type="string" required>
+  Display name of the season.
+</ParamField>
+
+<ParamField body="start_date" type="string" required>
+  Season start date in ISO 8601 format.
+</ParamField>
+
+<ParamField body="end_date" type="string">
+  Optional season end date in ISO 8601 format.
+</ParamField>
+
+<ParamField body="season_cvar" type="object">
+  Key-value pairs of CS2 convars to apply to all matches in this season. Keys are convar names; values are the convar values.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  The ID of the newly created season.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-g5api-host/seasons \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[
+    {
+      "name": "Spring 2025",
+      "start_date": "2025-03-01T00:00:00.000Z",
+      "end_date": "2025-06-01T00:00:00.000Z",
+      "season_cvar": {
+        "mp_friendlyfire": "1"
+      }
+    }
+  ]'
+```
+
+```json 200 - Success
+{
+  "message": "Season inserted successfully!",
+  "id": 7
+}
+```
+
+```json 500 - Server error
+{
+  "message": "Error: ..."
+}
+```
+
+</CodeGroup>
+
+---
+
+## Create season from Challonge
+
+```
+POST /seasons/challonge
+```
+
+Imports a Challonge tournament bracket as a new season. The authenticated user must have a Challonge API key stored in their profile. Optionally imports the bracket's participants as teams.
+
+<Note>
+  You must configure a Challonge API key in your user profile before using this endpoint.
+</Note>
+
+### Request body
+
+Send a JSON array containing one object.
+
+<ParamField body="tournament_id" type="string" required>
+  The Challonge tournament ID or URL slug, as described in the Challonge API.
+</ParamField>
+
+<ParamField body="import_teams" type="boolean">
+  When `true`, imports all participants from the bracket as teams in G5API.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<ResponseField name="id" type="integer">
+  The ID of the newly created season.
+</ResponseField>
+
+<ResponseField name="chal_res" type="string">
+  The `created_at` timestamp returned from Challonge.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-g5api-host/seasons/challonge \
+  --header 'Content-Type: application/json' \
+  --cookie "session=YOUR_SESSION" \
+  --data '[
+    {
+      "tournament_id": "my-tournament",
+      "import_teams": true
+    }
+  ]'
+```
+
+```json 200 - Success
+{
+  "message": "Challonge season imported successfully!",
+  "chal_res": "2025-01-10T12:00:00.000Z",
+  "id": 8
+}
+```
+
+```json 500 - No API key
+{
+  "message": "No challonge API key provided for user."
+}
+```
+
+</CodeGroup>

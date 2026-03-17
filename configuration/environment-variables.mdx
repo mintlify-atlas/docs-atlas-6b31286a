@@ -1,0 +1,172 @@
+---
+title: "Environment variables"
+description: "Complete reference for all environment variables used by G5API in Docker deployments and production.json.template."
+---
+
+When deploying G5API with Docker, every configuration value is supplied as an environment variable. The `production.json.template` file maps each variable to its corresponding config key using `$VARIABLE` syntax.
+
+<Note>
+For non-Docker deployments, set these values directly in your `config/production.json` file. See [Configuration overview](/configuration/overview) for the JSON structure.
+</Note>
+
+## Server settings
+
+<ParamField path="PORT" type="number" required>
+  The port the HTTP server listens on inside the container. Map this to your desired host port in the `docker container run` command (e.g., `-p 3301:3301`).
+
+  **Default in development:** `3301`
+</ParamField>
+
+<ParamField path="HOSTNAME" type="string" required>
+  The public base URL of this API instance, including scheme and without a trailing slash. Used for constructing absolute URLs internally.
+
+  **Example:** `https://api.example.com`
+</ParamField>
+
+<ParamField path="DBKEY" type="string" required>
+  A 16-byte encryption key used to encrypt and decrypt user API keys stored in the database. This value must be exactly 16 characters long and must not change after the database has been populated — changing it will render all stored API keys invalid.
+
+  **Example:** `MySecure16ByteKy`
+</ParamField>
+
+<ParamField path="SHAREDSECRET" type="string" required>
+  The secret used to sign Express session cookies. Use a long, random string. Changing this value will invalidate all existing sessions.
+
+  **Example:** `a-very-long-random-string-here`
+</ParamField>
+
+<ParamField path="APIURL" type="string" required>
+  The publicly reachable base URL of the API, including scheme and a trailing slash. Steam uses this value as the OAuth `realm` and to build the `returnURL` for Steam login callbacks.
+
+  **Example:** `https://api.example.com/`
+
+  See [Steam OAuth](/configuration/steam-oauth) for details.
+</ParamField>
+
+<ParamField path="CLIENTHOME" type="string" required>
+  The URL of your frontend application. After a successful Steam login, the API redirects the user to this URL. Also used as the CORS `origin` header value.
+
+  **Example:** `https://app.example.com`
+
+  See [Steam OAuth](/configuration/steam-oauth) for details.
+</ParamField>
+
+## Steam authentication
+
+<ParamField path="STEAMAPIKEY" type="string" required>
+  Your Steam Web API key. Required for Steam OpenID authentication. Obtain one from the [Steam API key registration page](https://steamcommunity.com/dev/apikey).
+
+  See [Steam OAuth](/configuration/steam-oauth) for full setup instructions.
+</ParamField>
+
+<ParamField path="ADMINS" type="string">
+  A comma-separated list of Steam64 IDs to grant admin privileges on login. Values are read from the `admins.steam_ids` config key.
+
+  **Example:** `76561198012345678,76561198087654321`
+</ParamField>
+
+<ParamField path="SUPERADMINS" type="string">
+  A comma-separated list of Steam64 IDs to grant super-admin privileges on login. Super admins have unrestricted access to all resources.
+
+  **Example:** `76561198099999999`
+</ParamField>
+
+## Database
+
+<ParamField path="SQLUSER" type="string" required>
+  The MySQL/MariaDB user G5API connects as.
+
+  **Example:** `get5_user`
+</ParamField>
+
+<ParamField path="SQLPASSWORD" type="string" required>
+  Password for the database user specified in `SQLUSER`.
+</ParamField>
+
+<ParamField path="DATABASE" type="string" required>
+  The name of the MySQL/MariaDB database to connect to.
+
+  **Example:** `get5`
+</ParamField>
+
+<ParamField path="SQLHOST" type="string" required>
+  Hostname or IP address of the MySQL/MariaDB server.
+
+  **Example:** `127.0.0.1` or `db` (Docker service name)
+</ParamField>
+
+<ParamField path="SQLPORT" type="number" required>
+  Port the MySQL/MariaDB server listens on.
+
+  **Default:** `3306`
+</ParamField>
+
+See [Database](/configuration/database) for full connection details and migration commands.
+
+## Redis
+
+<ParamField path="USEREDIS" type="boolean" default="true">
+  When `true`, Express sessions are stored in Redis using `connect-redis`. When `false`, sessions are stored in memory (not suitable for production with multiple replicas).
+
+  **Accepted values:** `true` or `false`
+</ParamField>
+
+<ParamField path="REDISURL" type="string">
+  The full Redis connection URL. Required when `USEREDIS` is `true`.
+
+  **Example:** `redis://:your_password@localhost:6379`
+
+  See [Redis](/configuration/redis) for full configuration details.
+</ParamField>
+
+<ParamField path="REDISTTL" type="number" default="86400">
+  Session time-to-live in seconds. After this period of inactivity, a stored session expires and the user must authenticate again.
+
+  **Example:** `86400` (24 hours)
+</ParamField>
+
+## Feature flags
+
+<ParamField path="UPLOADDEMOS" type="boolean" default="false">
+  When `true`, G5API accepts demo file uploads from CS2 servers via the v2 API and stores them under `public/demos/`. Requires sufficient disk space on the host.
+
+  **Accepted values:** `true` or `false`
+</ParamField>
+
+<ParamField path="LOCALLOGINS" type="boolean" default="false">
+  When `true`, users can register and log in with a username and password in addition to Steam OAuth. When `false`, only Steam login is accepted.
+
+  **Accepted values:** `true` or `false`
+
+  See [Local login](/authentication/local-login) for setup instructions.
+</ParamField>
+
+## Full docker run example
+
+The following command shows every variable in context:
+
+```bash
+docker container run --name g5api \
+  -p 3301:3301 \
+  -v redisVol:/RedisFiles \
+  -e PORT="3301" \
+  -e HOSTNAME="https://api.example.com" \
+  -e DBKEY="MySecure16ByteKy" \
+  -e STEAMAPIKEY="your_steam_api_key" \
+  -e SHAREDSECRET="your_session_secret" \
+  -e CLIENTHOME="https://app.example.com" \
+  -e APIURL="https://api.example.com/" \
+  -e SQLUSER="get5_user" \
+  -e SQLPASSWORD="your_db_password" \
+  -e DATABASE="get5" \
+  -e SQLHOST="your_db_host" \
+  -e SQLPORT="3306" \
+  -e ADMINS="76561198012345678" \
+  -e SUPERADMINS="76561198099999999" \
+  -e REDISURL="redis://:your_redis_password@redis:6379" \
+  -e REDISTTL="86400" \
+  -e USEREDIS="true" \
+  -e UPLOADDEMOS="false" \
+  -e LOCALLOGINS="false" \
+  yourname/g5api:latest
+```

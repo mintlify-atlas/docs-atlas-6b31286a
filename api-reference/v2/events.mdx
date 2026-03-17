@@ -1,0 +1,830 @@
+---
+title: 'Match events'
+description: 'Reference for all Get5 event types accepted by POST /v2.'
+---
+
+Game server plugins submit events by posting a JSON payload to `POST /v2`. The `event` field determines which handler is invoked. All payloads must include a valid `Authorization` header.
+
+## Request structure
+
+```http
+POST /v2
+Authorization: <match_api_key>
+Content-Type: application/json
+```
+
+Every event payload contains at minimum:
+
+<ParamField body="event" type="string" required>
+  The event identifier. Determines which handler processes this payload.
+</ParamField>
+
+<ParamField body="matchid" type="string">
+  The G5API match ID. If omitted, the match is resolved from the API key.
+</ParamField>
+
+---
+
+## Series flow events
+
+These events track the lifecycle of a match series from the veto phase through the final result.
+
+<AccordionGroup>
+
+<Accordion title="map_picked">
+
+Fired when a team picks a map during the veto phase.
+
+**Handler:** `SeriesFlowService.OnMapPicked`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"map_picked"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="team" type="string" required>
+  The team that picked the map (e.g., `"team1"`, `"team2"`).
+</ParamField>
+
+<ParamField body="map_name" type="string" required>
+  The map that was picked (e.g., `"de_mirage"`).
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed position of this map in the series.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "map_picked",
+  "matchid": "42",
+  "team": "team1",
+  "map_name": "de_mirage",
+  "map_number": 0
+}
+```
+
+</Accordion>
+
+<Accordion title="map_vetoed">
+
+Fired when a team vetoes a map during the veto phase.
+
+**Handler:** `SeriesFlowService.OnMapVetoed`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"map_vetoed"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="team" type="string" required>
+  The team that vetoed the map.
+</ParamField>
+
+<ParamField body="map_name" type="string" required>
+  The map that was vetoed.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "map_vetoed",
+  "matchid": "42",
+  "team": "team2",
+  "map_name": "de_inferno"
+}
+```
+
+</Accordion>
+
+<Accordion title="side_picked">
+
+Fired when a team picks their starting side for a map.
+
+**Handler:** `SeriesFlowService.OnSidePicked`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"side_picked"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="team" type="string" required>
+  The team that picked the side.
+</ParamField>
+
+<ParamField body="map_name" type="string" required>
+  The map this side pick applies to.
+</ParamField>
+
+<ParamField body="side" type="string" required>
+  The side chosen — `"ct"` or `"t"`.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map position in the series.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "side_picked",
+  "matchid": "42",
+  "team": "team1",
+  "map_name": "de_mirage",
+  "side": "ct",
+  "map_number": 0
+}
+```
+
+</Accordion>
+
+<Accordion title="backup_loaded">
+
+Fired when the server restores a round backup. G5API rolls back the affected round's data to match the restored state.
+
+**Handler:** `SeriesFlowService.OnBackupRestore`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"backup_loaded"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number where the backup was restored.
+</ParamField>
+
+<ParamField body="round_number" type="number" required>
+  The round number the game was restored to.
+</ParamField>
+
+<ParamField body="filename" type="string" required>
+  Name of the backup file that was loaded.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "backup_loaded",
+  "matchid": "42",
+  "map_number": 1,
+  "round_number": 14,
+  "filename": "get5_backup_match42_map1_round14.cfg"
+}
+```
+
+</Accordion>
+
+<Accordion title="map_result">
+
+Fired when a single map in the series concludes. G5API records the final scores and winner for the map.
+
+**Handler:** `SeriesFlowService.OnMapResult`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"map_result"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="team1" type="object" required>
+  Final state of team 1. See [Team object](#team-object).
+</ParamField>
+
+<ParamField body="team2" type="object" required>
+  Final state of team 2. See [Team object](#team-object).
+</ParamField>
+
+<ParamField body="winner" type="object" required>
+  The winning team. See [Winner object](#winner-object).
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "map_result",
+  "matchid": "42",
+  "map_number": 0,
+  "winner": { "side": "ct", "team": "team1" },
+  "team1": {
+    "id": "1",
+    "name": "Team Alpha",
+    "series_score": 1,
+    "score": 16,
+    "score_ct": 9,
+    "score_t": 7,
+    "side": "ct",
+    "starting_side": "ct",
+    "players": []
+  },
+  "team2": {
+    "id": "2",
+    "name": "Team Beta",
+    "series_score": 0,
+    "score": 10,
+    "score_ct": 4,
+    "score_t": 6,
+    "side": "t",
+    "starting_side": "t",
+    "players": []
+  }
+}
+```
+
+</Accordion>
+
+<Accordion title="series_end">
+
+Fired when the match series is complete. G5API finalizes the match, records the series winner, and marks the match as done.
+
+**Handler:** `SeriesFlowService.OnSeriesResult`
+
+<Note>
+  If the match is already finalized when this event arrives, G5API returns `200 OK` without reprocessing. This prevents duplicate finalization when the plugin fires the event on a canceled or already-finished match.
+</Note>
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"series_end"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="team1_series_score" type="number" required>
+  Number of maps won by team 1 in the series.
+</ParamField>
+
+<ParamField body="team2_series_score" type="number" required>
+  Number of maps won by team 2 in the series.
+</ParamField>
+
+<ParamField body="winner" type="object" required>
+  The series winner. See [Winner object](#winner-object).
+</ParamField>
+
+<ParamField body="time_until_restore" type="number" required>
+  Seconds until the server resets or restores its previous state.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "series_end",
+  "matchid": "42",
+  "team1_series_score": 2,
+  "team2_series_score": 1,
+  "winner": { "side": "", "team": "team1" },
+  "time_until_restore": 60
+}
+```
+
+</Accordion>
+
+</AccordionGroup>
+
+---
+
+## Map flow events
+
+These events track in-game state during an active map.
+
+<AccordionGroup>
+
+<Accordion title="going_live">
+
+Fired when a map starts (after the knife round or directly into round 1). G5API marks the map as live.
+
+**Handler:** `MapFlowService.OnGoingLive`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"going_live"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number in the series.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "going_live",
+  "matchid": "42",
+  "map_number": 0
+}
+```
+
+</Accordion>
+
+<Accordion title="round_start">
+
+Fired at the beginning of each round. G5API records the round start.
+
+**Handler:** `MapFlowService.OnRoundStart`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"round_start"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="round_number" type="number" required>
+  Zero-indexed round number within the map.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "round_start",
+  "matchid": "42",
+  "map_number": 0,
+  "round_number": 0
+}
+```
+
+</Accordion>
+
+<Accordion title="round_end">
+
+Fired when a round concludes. G5API records scores, the round winner, and per-player statistics for both teams.
+
+**Handler:** `MapFlowService.OnRoundEnd`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"round_end"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="round_number" type="number" required>
+  Zero-indexed round number.
+</ParamField>
+
+<ParamField body="round_time" type="number" required>
+  Duration of the round in milliseconds.
+</ParamField>
+
+<ParamField body="reason" type="number" required>
+  Numeric reason code for how the round ended (maps to CS2 round end reason constants).
+</ParamField>
+
+<ParamField body="winner" type="object" required>
+  The winning side/team for this round. See [Winner object](#winner-object).
+</ParamField>
+
+<ParamField body="team1" type="object" required>
+  Current state of team 1 including per-player stats. See [Team object](#team-object).
+</ParamField>
+
+<ParamField body="team2" type="object" required>
+  Current state of team 2 including per-player stats. See [Team object](#team-object).
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "round_end",
+  "matchid": "42",
+  "map_number": 0,
+  "round_number": 4,
+  "round_time": 115000,
+  "reason": 7,
+  "winner": { "side": "t", "team": "team2" },
+  "team1": { "id": "1", "name": "Team Alpha", "score": 2, "score_ct": 2, "score_t": 0, "series_score": 0, "side": "ct", "starting_side": "ct", "players": [] },
+  "team2": { "id": "2", "name": "Team Beta", "score": 3, "score_ct": 0, "score_t": 3, "series_score": 0, "side": "t", "starting_side": "t", "players": [] }
+}
+```
+
+</Accordion>
+
+<Accordion title="player_death">
+
+Fired when a player is eliminated during a round. G5API records kill details including weapon, kill type flags, attacker, and assist.
+
+**Handler:** `MapFlowService.OnPlayerDeath`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"player_death"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="round_number" type="number" required>
+  Zero-indexed round number.
+</ParamField>
+
+<ParamField body="round_time" type="number" required>
+  Milliseconds elapsed in the round at time of death.
+</ParamField>
+
+<ParamField body="player" type="object" required>
+  The player who died. See [Player object](#player-object).
+</ParamField>
+
+<ParamField body="weapon" type="object" required>
+  The weapon used. Contains `name` (string) and `id` (number).
+</ParamField>
+
+<ParamField body="bomb" type="boolean" required>
+  Whether the player died to the bomb explosion.
+</ParamField>
+
+<ParamField body="headshot" type="boolean" required>
+  Whether the kill was a headshot.
+</ParamField>
+
+<ParamField body="thru_smoke" type="boolean" required>
+  Whether the kill was through smoke.
+</ParamField>
+
+<ParamField body="penetrated" type="boolean" required>
+  Whether the kill was through a wall (wallbang).
+</ParamField>
+
+<ParamField body="attacker_blind" type="boolean" required>
+  Whether the attacker was blind when the kill occurred.
+</ParamField>
+
+<ParamField body="no_scope" type="boolean" required>
+  Whether the kill was a no-scope.
+</ParamField>
+
+<ParamField body="suicide" type="boolean" required>
+  Whether the death was a suicide.
+</ParamField>
+
+<ParamField body="friendly_fire" type="boolean" required>
+  Whether the kill was friendly fire.
+</ParamField>
+
+<ParamField body="attacker" type="object" required>
+  The player who scored the kill. Contains `steamid`, `name`, `user_id`, `side`, and `is_bot`.
+</ParamField>
+
+<ParamField body="assist" type="object" required>
+  Assist details. Contains `player` (Player object), `friendly_fire` (boolean), and `flash_assist` (boolean).
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "player_death",
+  "matchid": "42",
+  "map_number": 0,
+  "round_number": 4,
+  "round_time": 42000,
+  "player": { "steamid": "76561198000000001", "name": "PlayerA", "side": "ct", "is_bot": false },
+  "weapon": { "name": "weapon_ak47", "id": 7 },
+  "bomb": false,
+  "headshot": true,
+  "thru_smoke": false,
+  "penetrated": false,
+  "attacker_blind": false,
+  "no_scope": false,
+  "suicide": false,
+  "friendly_fire": false,
+  "attacker": { "steamid": "76561198000000002", "name": "PlayerB", "user_id": 5, "side": "t", "is_bot": false },
+  "assist": { "player": null, "friendly_fire": false, "flash_assist": false }
+}
+```
+
+</Accordion>
+
+<Accordion title="bomb_planted">
+
+Fired when a player plants the bomb. G5API records the plant event.
+
+**Handler:** `MapFlowService.OnBombEvent` (with `defused = false`)
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"bomb_planted"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="round_number" type="number" required>
+  Zero-indexed round number.
+</ParamField>
+
+<ParamField body="round_time" type="number" required>
+  Milliseconds elapsed in the round at time of plant.
+</ParamField>
+
+<ParamField body="player" type="object" required>
+  The player who planted the bomb. See [Player object](#player-object).
+</ParamField>
+
+<ParamField body="site" type="string" required>
+  The bomb site — `"A"` or `"B"`.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "bomb_planted",
+  "matchid": "42",
+  "map_number": 0,
+  "round_number": 4,
+  "round_time": 55000,
+  "player": { "steamid": "76561198000000003", "name": "PlayerC", "side": "t", "is_bot": false },
+  "site": "B"
+}
+```
+
+</Accordion>
+
+<Accordion title="bomb_defused">
+
+Fired when a player defuses the bomb. G5API records the defuse event.
+
+**Handler:** `MapFlowService.OnBombEvent` (with `defused = true`)
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"bomb_defused"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="round_number" type="number" required>
+  Zero-indexed round number.
+</ParamField>
+
+<ParamField body="round_time" type="number" required>
+  Milliseconds elapsed in the round at time of defuse.
+</ParamField>
+
+<ParamField body="player" type="object" required>
+  The player who defused the bomb. See [Player object](#player-object).
+</ParamField>
+
+<ParamField body="site" type="string" required>
+  The bomb site that was defused — `"A"` or `"B"`.
+</ParamField>
+
+<ParamField body="bomb_time_remaining" type="number">
+  Seconds remaining on the bomb timer when defused.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "bomb_defused",
+  "matchid": "42",
+  "map_number": 0,
+  "round_number": 4,
+  "round_time": 89000,
+  "player": { "steamid": "76561198000000004", "name": "PlayerD", "side": "ct", "is_bot": false },
+  "site": "B",
+  "bomb_time_remaining": 3
+}
+```
+
+</Accordion>
+
+<Accordion title="game_paused">
+
+Fired when the match is paused. G5API records the pause along with which team triggered it and the pause type.
+
+**Handler:** `MapFlowService.OnMatchPausedUnPaused`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"game_paused"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="team" type="string" required>
+  The team that triggered the pause (e.g., `"team1"`, `"team2"`, `"spec"`).
+</ParamField>
+
+<ParamField body="pause_type" type="string" required>
+  Type of pause — `"tactical"`, `"tech"`, or `"admin"`.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "game_paused",
+  "matchid": "42",
+  "map_number": 0,
+  "team": "team1",
+  "pause_type": "tactical"
+}
+```
+
+</Accordion>
+
+<Accordion title="game_unpaused">
+
+Fired when the match resumes after a pause. Uses the same handler and payload structure as `game_paused`.
+
+**Handler:** `MapFlowService.OnMatchPausedUnPaused`
+
+**Payload fields:**
+
+<ParamField body="event" type="string" required>
+  Must be `"game_unpaused"`.
+</ParamField>
+
+<ParamField body="matchid" type="string" required>
+  Match identifier.
+</ParamField>
+
+<ParamField body="map_number" type="number" required>
+  Zero-indexed map number.
+</ParamField>
+
+<ParamField body="team" type="string" required>
+  The team that unpaused the match.
+</ParamField>
+
+<ParamField body="pause_type" type="string" required>
+  The type of pause that was lifted.
+</ParamField>
+
+**Example:**
+
+```json
+{
+  "event": "game_unpaused",
+  "matchid": "42",
+  "map_number": 0,
+  "team": "team1",
+  "pause_type": "tactical"
+}
+```
+
+</Accordion>
+
+</AccordionGroup>
+
+---
+
+## Shared object schemas
+
+### Winner object
+
+<ResponseField name="side" type="string">
+  The winning side — `"ct"`, `"t"`, or `""` for series-level results.
+</ResponseField>
+
+<ResponseField name="team" type="string">
+  The winning team — `"team1"` or `"team2"`.
+</ResponseField>
+
+### Team object
+
+<ResponseField name="id" type="string">
+  The G5API team ID.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Display name of the team.
+</ResponseField>
+
+<ResponseField name="series_score" type="number">
+  Number of maps won in the series so far.
+</ResponseField>
+
+<ResponseField name="score" type="number">
+  Total rounds won on this map.
+</ResponseField>
+
+<ResponseField name="score_ct" type="number">
+  Rounds won on the CT side.
+</ResponseField>
+
+<ResponseField name="score_t" type="number">
+  Rounds won on the T side.
+</ResponseField>
+
+<ResponseField name="side" type="string">
+  Current side — `"ct"` or `"t"`.
+</ResponseField>
+
+<ResponseField name="starting_side" type="string">
+  Side the team started on.
+</ResponseField>
+
+<ResponseField name="players" type="Player[]">
+  Array of players on the team with their per-map stats.
+</ResponseField>
+
+### Player object
+
+<ResponseField name="steamid" type="string">
+  The player's 64-bit Steam ID.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The player's in-game name.
+</ResponseField>
+
+<ResponseField name="side" type="string">
+  The player's current side — `"ct"` or `"t"`.
+</ResponseField>
+
+<ResponseField name="is_bot" type="boolean">
+  Whether the player is a bot.
+</ResponseField>
+
+<ResponseField name="stats" type="object">
+  Per-map statistics object. Present in `round_end` and `map_result` payloads. Includes kills, deaths, assists, damage, headshots, multi-kills (1k–5k), clutches (1v1–1v5), KAST, and more.
+</ResponseField>
