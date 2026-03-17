@@ -1,0 +1,179 @@
+{
+  "projectType": "api-service",
+  "projectName": "G5API",
+  "projectDescription": "A REST API backend for managing CS2 matches, teams, servers, and tournament seasons using MatchZy/PugSharp plugins with Steam OAuth and MySQL.",
+  "theme": "sequoia",
+  "primaryColor": "#848c8e",
+  "lightColor": "#11161e",
+  "darkColor": "#cfd0d2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/overview",
+              "configuration/environment-variables",
+              "configuration/database",
+              "configuration/redis",
+              "configuration/steam-oauth"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker",
+              "deployment/docker-compose",
+              "deployment/manual"
+            ]
+          },
+          {
+            "group": "Authentication",
+            "pages": [
+              "authentication/steam-oauth",
+              "authentication/local-login",
+              "authentication/api-keys"
+            ]
+          },
+          {
+            "group": "Plugin Integration",
+            "pages": [
+              "plugins/overview",
+              "plugins/matchzy",
+              "plugins/pugsharp",
+              "plugins/get5"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/authentication"
+            ]
+          },
+          {
+            "group": "Users",
+            "pages": [
+              "api-reference/users/get-users",
+              "api-reference/users/create-user",
+              "api-reference/users/update-user",
+              "api-reference/users/delete-user"
+            ]
+          },
+          {
+            "group": "Teams",
+            "pages": [
+              "api-reference/teams/get-teams",
+              "api-reference/teams/create-team",
+              "api-reference/teams/update-team",
+              "api-reference/teams/delete-team"
+            ]
+          },
+          {
+            "group": "Matches",
+            "pages": [
+              "api-reference/matches/get-matches",
+              "api-reference/matches/create-match",
+              "api-reference/matches/update-match",
+              "api-reference/matches/cancel-match"
+            ]
+          },
+          {
+            "group": "Servers",
+            "pages": [
+              "api-reference/servers/get-servers",
+              "api-reference/servers/create-server",
+              "api-reference/servers/update-server",
+              "api-reference/servers/delete-server"
+            ]
+          },
+          {
+            "group": "Seasons",
+            "pages": [
+              "api-reference/seasons/get-seasons",
+              "api-reference/seasons/create-season",
+              "api-reference/seasons/update-season",
+              "api-reference/seasons/delete-season"
+            ]
+          },
+          {
+            "group": "Statistics",
+            "pages": [
+              "api-reference/stats/map-stats",
+              "api-reference/stats/player-stats",
+              "api-reference/stats/leaderboard"
+            ]
+          },
+          {
+            "group": "Maps",
+            "pages": [
+              "api-reference/maps/get-maps",
+              "api-reference/maps/create-map",
+              "api-reference/maps/update-map"
+            ]
+          },
+          {
+            "group": "Game Server Events (v2)",
+            "pages": [
+              "api-reference/v2/overview",
+              "api-reference/v2/events",
+              "api-reference/v2/demos",
+              "api-reference/v2/backups"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "CS2 match creation, management, and lifecycle tracking",
+    "Steam OAuth and local login authentication",
+    "Team management with player rosters and captain roles",
+    "Game server RCON integration",
+    "Season and tournament management with Challonge integration",
+    "Per-match and per-player statistics tracking",
+    "MatchZy, PugSharp, and Get5 plugin event handling",
+    "Map veto/pick tracking and side selection",
+    "Demo file upload and management",
+    "Leaderboard generation across seasons",
+    "Docker and docker-compose deployment support",
+    "Redis session store support",
+    "API key authentication for server events"
+  ],
+  "publicApiSurface": [
+    "GET/POST/PUT/DELETE /users",
+    "GET/POST/PUT/DELETE /teams",
+    "GET/POST/PUT/DELETE /matches",
+    "GET/POST/PUT/DELETE /servers",
+    "GET/POST/PUT/DELETE /seasons",
+    "GET /mapstats",
+    "GET /playerstats",
+    "GET /playerstatsextra",
+    "GET /leaderboard",
+    "GET/POST/PUT/DELETE /maps",
+    "GET /vetoes",
+    "GET /vetosides",
+    "POST /v2 (game server event webhooks)",
+    "POST /v2/demo (demo file upload)",
+    "GET/POST /v2/backup (match backup management)",
+    "GET /auth/steam (Steam OAuth)",
+    "POST /login (local auth)",
+    "POST /register (local registration)",
+    "GET /isloggedin"
+  ]
+}
